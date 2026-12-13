@@ -394,6 +394,12 @@ let darkMix = 0;
 
 // затухающая пружина: x тянется к цели, v — скорость; k — жёсткость, d — демпфирование
 const wob = { rx: { x: 0, v: 0 }, rz: { x: 0, v: 0 }, y: { x: 0, v: 0 } };
+let lastScrollY = scrollY, scrollVel = 0;
+const mouse = { x: 0, y: 0, sx: 0, sy: 0 };
+addEventListener('pointermove', (e) => {
+  mouse.x = (e.clientX / innerWidth) * 2 - 1;
+  mouse.y = (e.clientY / innerHeight) * 2 - 1;
+});
 function springStep(s, targetVal, dt, k = 55, d = 7) {
   const steps = Math.ceil(dt / 0.016); // устойчиво и при редких кадрах
   const h = dt / steps;
@@ -415,17 +421,38 @@ function renderFrame(time, dtMs) {
   const iv = intro.v;
   const drop = (1 - iv) * halfH * 1.8;
 
-  // «живая» камера: от скорости прокрутки она кренится и проседает, а при остановке
-  // пружинит обратно с лёгким перехлёстом (затухающая пружина). Плюс едва заметное «дыхание».
-  const push = Math.tanh((lenis.velocity || 0) / 35); // -1..1, мягко насыщается на быстрой прокрутке
-  springStep(wob.rx, push * 0.22, dt);   // кивок вперёд/назад
-  springStep(wob.rz, -push * 0.1, dt);   // крен
-  springStep(wob.y, -push * 0.22, dt);   // проседание
-  const breathe = reduceMotion ? 0 : Math.sin(time * 1.3);
+  // «живая» камера.
+  // 1) Удар от прокрутки: скорость считаем сами по изменению scrollY (работает при любом способе
+  //    прокрутки — колесо, тачпад, полоса прокрутки, клавиши). Камера кивает, кренится и проседает,
+  //    а при остановке пружинит обратно с перехлёстом.
+  const sy = scrollY;
+  const rawVel = dt > 0 ? (sy - lastScrollY) / dt : 0; // пикселей в секунду
+  lastScrollY = sy;
+  scrollVel += (rawVel - scrollVel) * Math.min(1, dt * 12);
+  const push = Math.tanh(scrollVel / 1400); // -1..1, мягко насыщается
+  springStep(wob.rx, push * 0.34, dt);   // кивок вперёд/назад
+  springStep(wob.rz, -push * 0.16, dt);  // крен
+  springStep(wob.y, -push * 0.35, dt);   // проседание
 
-  rig.position.set(cur.x * halfW, cur.y * halfH + drop + wob.y.x + breathe * 0.04, 0);
+  // 2) Плавание в покое: медленное покачивание и поворот, чтобы камера не была картинкой
+  const idle = reduceMotion ? 0 : 1;
+  const floatY = Math.sin(time * 1.1) * 0.09 * idle;
+  const swayY = (Math.sin(time * 0.55) * 0.09 + Math.sin(time * 1.3) * 0.025) * idle;
+  const swayX = Math.sin(time * 0.8 + 1) * 0.04 * idle;
+  const swayZ = Math.sin(time * 0.9 + 2) * 0.03 * idle;
+
+  // 3) Лёгкий поворот за курсором; над экраном-меню гасим, чтобы было удобно кликать
+  const follow = screenUI.hover >= 0 ? 0 : 1;
+  mouse.sx += (mouse.x * follow - mouse.sx) * Math.min(1, dt * 3);
+  mouse.sy += (mouse.y * follow - mouse.sy) * Math.min(1, dt * 3);
+
+  rig.position.set(cur.x * halfW, cur.y * halfH + drop + wob.y.x + floatY, 0);
   rig.scale.setScalar(baseScale() * cur.s);
-  spin.rotation.set(cur.rx + wob.rx.x, cur.ry + Math.sin(time * 0.7) * 0.03, cur.rz + wob.rz.x + breathe * 0.012);
+  spin.rotation.set(
+    cur.rx + wob.rx.x + swayX + mouse.sy * 0.12,
+    cur.ry + swayY + mouse.sx * 0.2,
+    cur.rz + wob.rz.x + swayZ,
+  );
 
   // на тёмном фоне — сильнее контровой свет и отражения
   const wantDark = document.body.classList.contains('is-dark') ? 1 : 0;
