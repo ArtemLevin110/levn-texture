@@ -99,7 +99,7 @@ rim.position.set(-7, 2, -6);
 scene.add(key, rim);
 
 const rig = new THREE.Group();   // позиция и масштаб
-const tilt = new THREE.Group();  // реакция на курсор
+const tilt = new THREE.Group();  // резерв (наклон отключён: камера — неподвижная навигация)
 const spin = new THREE.Group();  // вращение от скролла
 rig.add(tilt); tilt.add(spin);
 scene.add(rig);
@@ -187,51 +187,110 @@ function buildScreen(wrap, obj) {
   drawScreen();
 }
 
-function drawScreen() {
+/* VHS-меню: зелёный люминофор, моноширинный капс, сканлайны, шум, полоса трекинга, сбои строк.
+   Раскладка пунктов (MENU_TOP / MENU_ROW) общая для отрисовки и для кликов. */
+const MENU_TOP = 110;
+const MENU_ROW = 60;
+const VHS_GREEN = '#86ff6e';
+const vhsFont = (size, weight = 500) => `${weight} ${size}px "IBM Plex Mono", ui-monospace, monospace`;
+
+function drawScreen(time = 0) {
   const { ctx, W, H, active, hover } = screenUI;
   if (!ctx) return;
-  ctx.fillStyle = '#0b0b0b';
+
+  // фон с виньеткой
+  const bg = ctx.createRadialGradient(W / 2, H / 2, H * 0.1, W / 2, H / 2, W * 0.62);
+  bg.addColorStop(0, '#0a2210');
+  bg.addColorStop(1, '#010502');
+  ctx.fillStyle = bg;
   ctx.fillRect(0, 0, W, H);
 
-  const padX = W * 0.07;
-  const top = H * 0.2;
-  ctx.font = `800 ${Math.round(H * 0.085)}px Montserrat, sans-serif`;
+  ctx.save();
   ctx.textBaseline = 'middle';
-  ctx.fillStyle = '#ecebe6';
-  ctx.fillText('LEVN', padX, top * 0.52);
-  const lw = ctx.measureText('LEVN ').width;
-  ctx.font = `italic 600 ${Math.round(H * 0.085)}px Montserrat, sans-serif`;
-  ctx.fillStyle = '#e3120b';
-  ctx.fillText('edit', padX + lw, top * 0.52);
+  ctx.shadowColor = 'rgba(134,255,110,.8)';
+  ctx.shadowBlur = 10;
+  ctx.fillStyle = VHS_GREEN;
+  ctx.strokeStyle = VHS_GREEN;
 
-  const rowH = (H - top - H * 0.05) / SCREEN_ITEMS.length;
+  // верхняя строка
+  ctx.font = vhsFont(24);
+  ctx.fillText('LEVN EDIT', 36, 34);
+  const blink = Math.floor(time * 1.25) % 2 === 0;
+  ctx.textAlign = 'right';
+  ctx.fillText(blink ? 'PLAY ▶' : 'PLAY  ', W - 36, 34);
+  ctx.textAlign = 'center';
+  ctx.font = vhsFont(30);
+  ctx.fillText('------ МЕНЮ ------', W / 2, 78);
+  ctx.textAlign = 'left';
+
+  // пункты
+  ctx.font = vhsFont(46);
   SCREEN_ITEMS.forEach((it, i) => {
-    const y = top + i * rowH;
-    const isActive = i === active;
-    if (isActive) {
-      ctx.fillStyle = '#e3120b';
-      ctx.fillRect(padX * 0.5, y + rowH * 0.08, W - padX, rowH * 0.84);
-    } else if (i === hover) {
-      ctx.fillStyle = 'rgba(236,235,230,.1)';
-      ctx.fillRect(padX * 0.5, y + rowH * 0.08, W - padX, rowH * 0.84);
+    const y = MENU_TOP + i * MENU_ROW;
+    const label = it.label.toUpperCase();
+    const tw = ctx.measureText(label).width;
+    if (i === active) {
+      ctx.fillStyle = VHS_GREEN;
+      ctx.fillRect(68, y + 5, tw + 28, MENU_ROW - 10);
+      ctx.save();
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = '#04140a';
+      ctx.fillText(label, 82, y + MENU_ROW / 2 + 1);
+      ctx.restore();
+    } else {
+      if (i === hover) {
+        ctx.lineWidth = 2;
+        ctx.strokeRect(68, y + 6, tw + 28, MENU_ROW - 12);
+      }
+      ctx.fillStyle = VHS_GREEN;
+      ctx.fillText(label, 82, y + MENU_ROW / 2 + 1);
     }
-    ctx.font = `${isActive ? 700 : 500} ${Math.round(rowH * 0.42)}px Montserrat, sans-serif`;
-    ctx.fillStyle = isActive || i === hover ? '#ffffff' : 'rgba(236,235,230,.55)';
-    ctx.fillText(it.label, padX, y + rowH / 2);
-    if (isActive) ctx.fillText('›', W - padX * 1.3, y + rowH / 2);
   });
+
+  // разделитель и нижняя строка
+  const lineY = MENU_TOP + SCREEN_ITEMS.length * MENU_ROW + 8;
+  ctx.fillRect(68, lineY, 420, 2);
+  ctx.font = vhsFont(20);
+  const s = Math.floor(time);
+  const tc = `${String(Math.floor(s / 60) % 60).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}:${String(Math.floor((time % 1) * 25)).padStart(2, '0')}`;
+  ctx.fillText(`SP  ${tc}`, 36, H - 26);
+  ctx.textAlign = 'right';
+  ctx.fillText('ВЫБОР: КЛИК', W - 36, H - 26);
+  ctx.restore();
+
+  // сбой: иногда сдвигаем полосу кадра по горизонтали
+  if (Math.random() < 0.06) {
+    const sy = Math.random() * H, sh = 6 + Math.random() * 22;
+    ctx.drawImage(screenUI.canvas, 0, sy, W, sh, (Math.random() - 0.5) * 24, sy, W, sh);
+  }
+  // полоса трекинга, бегущая вниз
+  const band = ((time * 70) % (H + 120)) - 60;
+  ctx.fillStyle = 'rgba(134,255,110,.05)';
+  ctx.fillRect(0, band, W, 34);
+  for (let k = 0; k < 40; k++) {
+    ctx.fillStyle = `rgba(190,255,180,${Math.random() * 0.18})`;
+    ctx.fillRect(Math.random() * W, band + Math.random() * 34, 8 + Math.random() * 40, 1);
+  }
+  // шум
+  for (let k = 0; k < 420; k++) {
+    ctx.fillStyle = `rgba(170,255,160,${Math.random() * 0.09})`;
+    ctx.fillRect(Math.random() * W, Math.random() * H, 2, 1);
+  }
+  // сканлайны
+  ctx.fillStyle = 'rgba(0,0,0,.3)';
+  for (let y = 0; y < H; y += 3) ctx.fillRect(0, y, W, 1);
+
   screenUI.tex.needsUpdate = true;
-  screenUI.drawnActive = active;
-  screenUI.drawnHover = hover;
 }
 
-function updateScreen(dt) {
+let screenLastDraw = -1;
+function updateScreen(dt, time) {
   if (!screenUI.mesh) return;
   // включается, как только посетитель начал прокручивать
   const want = scrollY > innerHeight * 0.15 ? 1 : 0;
   screenUI.on += (want - screenUI.on) * (1 - Math.exp(-dt * (want ? 3 : 6)));
-  // лёгкое мерцание при включении
-  const flicker = want && screenUI.on < 0.6 ? 0.6 + Math.random() * 0.4 : 1;
+  // мерцание при включении
+  const flicker = want && screenUI.on < 0.7 ? 0.5 + Math.random() * 0.5 : 0.94 + Math.random() * 0.06;
   screenUI.mesh.material.color.setScalar(screenUI.on * flicker);
 
   // активный раздел — тот, что пересекает середину экрана
@@ -241,7 +300,11 @@ function updateScreen(dt) {
     const top = el.getBoundingClientRect().top + scrollY;
     return mid >= top && mid < top + el.offsetHeight;
   });
-  if (screenUI.active !== screenUI.drawnActive || screenUI.hover !== screenUI.drawnHover) drawScreen();
+  // экран живой (шум, трекинг) — перерисовываем ~30 раз в секунду, пока он включён
+  if (screenUI.on > 0.01 && time - screenLastDraw > 1 / 30) {
+    drawScreen(time);
+    screenLastDraw = time;
+  }
 }
 
 // клики и наведение по экрану
@@ -255,9 +318,7 @@ function screenItemAt(clientX, clientY) {
   const hit = raycaster.intersectObject(screenUI.mesh, false)[0];
   if (!hit || !hit.uv) return -1;
   const y = (1 - hit.uv.y) * screenUI.H;
-  const top = screenUI.H * 0.2;
-  const rowH = (screenUI.H - top - screenUI.H * 0.05) / SCREEN_ITEMS.length;
-  const i = Math.floor((y - top) / rowH);
+  const i = Math.floor((y - MENU_TOP) / MENU_ROW);
   return i >= 0 && i < SCREEN_ITEMS.length ? i : -1;
 }
 // наведение проверяем не чаще раза за кадр
@@ -280,22 +341,14 @@ addEventListener('click', (e) => {
   lenis.scrollTo(document.getElementById(SCREEN_ITEMS[i].id), { duration: 1.8 });
 }, true);
 
-/* Позы камеры по секциям.
-   x, y — доля от половины экрана (-1..1), r* — радианы, s — масштаб.
-   ry растёт — камера крутится; y падает — камера спускается.
-   ry = π + 2πk — к зрителю повёрнута задняя сторона с экраном-меню;
-   между разделами камера делает полный оборот. В контактах — объективом к зрителю.
-   Поза первого экрана вычисляется по промежутку между LEVN и edit (computeAnchors). */
+/* Позы камеры. x, y — доля от половины экрана (-1..1), r* — радианы, s — масштаб.
+   HERO — на первом экране между LEVN и edit (считается по .hero__gap).
+   DOCK — навигационная панель справа: камера стоит на месте экраном-меню к посетителю.
+   Переход HERO → DOCK — один раз, за первые ~3/4 экрана прокрутки; дальше камера неподвижна. */
 const PI = Math.PI;
-const TAU = PI * 2;
-const POSES = [
-  { id: 'hero',     x: 0,     y: 0,     rx: 0.12, ry: -0.55,        rz: 0.03,  s: 1 },
-  { id: 'reel',     x: 0.6,   y: 0.02,  rx: 0.08, ry: PI - 0.3,     rz: -0.03, s: 0.85 },
-  { id: 'about',    x: 0.54,  y: -0.05, rx: 0.06, ry: 3 * PI + 0.25, rz: 0.03, s: 1.0 },
-  { id: 'works',    x: -0.52, y: -0.28, rx: 0.1,  ry: 5 * PI - 0.25, rz: -0.03, s: 0.82 },
-  { id: 'services', x: 0.54,  y: -0.24, rx: 0.08, ry: 7 * PI + 0.25, rz: 0.03, s: 1.0 },
-  { id: 'contact',  x: 0.5,   y: -0.26, rx: 0.1,  ry: 8 * PI - 0.4, rz: 0,     s: 1.1 },
-];
+const HERO = { x: 0, y: 0, rx: 0.12, ry: -0.55, rz: 0.03, s: 1 };
+const DOCK = { x: 0.58, y: -0.02, rx: 0.06, ry: PI - 0.28, rz: 0, s: 0.9 };
+const DOCK_MOBILE = { x: 0.52, y: -0.68, rx: 0.06, ry: PI - 0.28, rz: 0, s: 0.6 };
 const baseScale = () => Math.min(halfH, halfW * 1.25) * (isMobile ? 0.26 : 0.36);
 
 // камера на первом экране — в промежутке между LEVN и edit, по его ширине
@@ -305,47 +358,26 @@ function fitHeroPose() {
   const r = gap.getBoundingClientRect();
   const cx = r.left + r.width / 2;
   const cy = r.top + scrollY + r.height / 2;
-  const hero = POSES[0];
+  const hero = HERO;
   hero.x = (cx / innerWidth) * 2 - 1;
   hero.y = 1 - (cy / innerHeight) * 2;
   const ppu = innerHeight / (2 * halfH); // пикселей на единицу сцены
   hero.s = (r.width * 0.9 / ppu) / MODEL_SIZE / baseScale();
 }
 const KEYS = ['x', 'y', 'rx', 'ry', 'rz', 's'];
-let anchors = [];
 let maxScroll = 1;
 
-// Для каждой секции — точка входа и выхода: внутри секции камера держит место
-// (медленно докручиваясь и опускаясь), а перелетает в промежутке между секциями.
-function computeAnchors() {
+function computeLayout() {
   maxScroll = Math.max(1, document.documentElement.scrollHeight - innerHeight);
   fitHeroPose();
-  anchors = [];
-  POSES.forEach((p, i) => {
-    const el = $('#' + p.id);
-    const top = el.getBoundingClientRect().top + scrollY;
-    const start = i === 0 ? 0 : i === POSES.length - 1 ? maxScroll : top - innerHeight * 0.12;
-    anchors.push({ at: Math.min(start, maxScroll), p });
-    if (i > 0 && i < POSES.length - 1) {
-      const end = top + el.offsetHeight - innerHeight * 0.95;
-      if (end > start + 80) anchors.push({ at: Math.min(end, maxScroll), p: { ...p, ry: p.ry + 0.12, y: p.y - 0.05 } });
-    }
-  });
 }
 
 const smooth = (t) => t * t * (3 - 2 * t);
 const target = {};
 function sampleAt(y) {
-  const a = anchors;
-  if (y <= a[0].at) { KEYS.forEach((k) => (target[k] = a[0].p[k])); return target; }
-  for (let i = 0; i < a.length - 1; i++) {
-    if (y <= a[i + 1].at) {
-      const t = smooth(THREE.MathUtils.clamp((y - a[i].at) / Math.max(1, a[i + 1].at - a[i].at), 0, 1));
-      KEYS.forEach((k) => (target[k] = a[i].p[k] + (a[i + 1].p[k] - a[i].p[k]) * t));
-      return target;
-    }
-  }
-  KEYS.forEach((k) => (target[k] = a[a.length - 1].p[k]));
+  const dock = isMobile ? DOCK_MOBILE : DOCK;
+  const t = smooth(THREE.MathUtils.clamp(y / (innerHeight * 0.75), 0, 1));
+  KEYS.forEach((k) => (target[k] = HERO[k] + (dock[k] - HERO[k]) * t));
   return target;
 }
 
@@ -358,14 +390,8 @@ function resize() {
   halfH = Math.tan(THREE.MathUtils.degToRad(view.fov / 2)) * view.position.z;
   halfW = halfH * view.aspect;
   isMobile = w < 760;
-  computeAnchors();
+  computeLayout();
 }
-
-const pointer = { x: 0, y: 0, sx: 0, sy: 0 };
-addEventListener('pointermove', (e) => {
-  pointer.x = (e.clientX / innerWidth) * 2 - 1;
-  pointer.y = (e.clientY / innerHeight) * 2 - 1;
-});
 
 const intro = { v: reduceMotion ? 1 : 0 };
 const cur = { x: 0, y: 0, rx: 0, ry: 0, rz: 0, s: 1 };
@@ -380,21 +406,13 @@ function renderFrame(time, dtMs) {
   KEYS.forEach((key) => (cur[key] += (t[key] - cur[key]) * k));
   firstFrame = false;
 
-  const base = baseScale();
-  // на телефоне в разделах камера ближе к центру (на первом экране — точно в промежутке)
-  const xMul = isMobile && scrollY > innerHeight * 0.5 ? 0.25 : 1;
-
-  // интро: камера опускается сверху с докруткой
+  // интро при загрузке: камера опускается сверху на своё место
   const iv = intro.v;
   const drop = (1 - iv) * halfH * 1.8;
 
-  rig.position.set(cur.x * halfW * xMul, cur.y * halfH + drop + Math.sin(time * 1.1) * 0.05, 0);
-  rig.scale.setScalar(base * cur.s * (0.6 + 0.4 * iv));
-  spin.rotation.set(cur.rx, cur.ry - (1 - iv) * 2.4, cur.rz);
-
-  pointer.sx += (pointer.x - pointer.sx) * 0.06;
-  pointer.sy += (pointer.y - pointer.sy) * 0.06;
-  tilt.rotation.set(pointer.sy * 0.14, pointer.sx * 0.24, 0);
+  rig.position.set(cur.x * halfW, cur.y * halfH + drop, 0);
+  rig.scale.setScalar(baseScale() * cur.s);
+  spin.rotation.set(cur.rx, cur.ry, cur.rz);
 
   // на тёмном фоне — сильнее контровой свет и отражения
   const wantDark = document.body.classList.contains('is-dark') ? 1 : 0;
@@ -403,7 +421,7 @@ function renderFrame(time, dtMs) {
   key.intensity = 2.0 + darkMix * 0.8;
   setEnvIntensity(1 + darkMix * 0.3);
 
-  updateScreen(dt);
+  updateScreen(dt, time);
   renderer.render(scene, view);
 }
 
@@ -555,7 +573,7 @@ function playIntro() {
    ========================================================= */
 resize();
 addEventListener('resize', () => { resize(); ScrollTrigger.refresh(); });
-ScrollTrigger.addEventListener('refresh', computeAnchors);
+ScrollTrigger.addEventListener('refresh', computeLayout);
 
 setupScrollAnimations();
 setupPreview();

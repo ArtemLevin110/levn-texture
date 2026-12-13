@@ -267,6 +267,14 @@ main > section { position: relative; padding-left: var(--pad); padding-right: va
 }
 .footer a:hover { color: var(--red); }
 
+/* ---------- колонка под камеру-навигацию справа (на широких экранах) ---------- */
+@media (min-width: 1001px) {
+  .reel, .about, .works, .services, .contact { padding-right: calc(40vw + var(--pad)); }
+  .reel__frame { width: 100%; }
+  .works { grid-template-columns: 1fr; }
+  .works__title { position: relative; top: 0; margin-bottom: 48px; }
+}
+
 /* ---------- адаптив ---------- */
 @media (max-width: 1000px) {
   .nav__links { display: none; }
