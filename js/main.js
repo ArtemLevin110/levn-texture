@@ -102,6 +102,9 @@ const rig = new THREE.Group();   // позиция и масштаб
 const tilt = new THREE.Group();  // резерв (наклон отключён: камера — неподвижная навигация)
 const spin = new THREE.Group();  // вращение от скролла
 rig.add(tilt); tilt.add(spin);
+// порядок YXZ: сначала разворот (Y), потом кивок вокруг собственной поперечной оси камеры —
+// так наклон от прокрутки идёт строго по вертикали, без диагонального перекоса
+spin.rotation.order = 'YXZ';
 scene.add(rig);
 
 const envMaterials = new Set();
@@ -432,7 +435,7 @@ function renderFrame(time, dtMs) {
   const push = Math.tanh(scrollVel / 1400); // -1..1, мягко насыщается
   // при прокрутке вниз камера по инерции запрокидывается вверх (и наоборот)
   springStep(wob.rx, -push * 0.2, dt);   // кивок
-  springStep(wob.rz, -push * 0.1, dt);   // крен
+  springStep(wob.rz, 0, dt);             // крен от прокрутки убран: наклон строго вертикальный
   springStep(wob.y, -push * 0.22, dt);   // проседание
 
   // 2) Плавание в покое: медленное покачивание и поворот, чтобы камера не была картинкой
@@ -440,7 +443,7 @@ function renderFrame(time, dtMs) {
   const floatY = Math.sin(time * 1.1) * 0.09 * idle;
   const swayY = (Math.sin(time * 0.55) * 0.09 + Math.sin(time * 1.3) * 0.025) * idle;
   const swayX = Math.sin(time * 0.8 + 1) * 0.04 * idle;
-  const swayZ = Math.sin(time * 0.9 + 2) * 0.03 * idle;
+  const swayZ = Math.sin(time * 0.9 + 2) * 0.01 * idle;
 
   // 3) Лёгкий поворот за курсором; над экраном-меню гасим, чтобы было удобно кликать
   const follow = screenUI.hover >= 0 ? 0 : 1;
