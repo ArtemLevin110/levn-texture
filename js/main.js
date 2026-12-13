@@ -72,7 +72,10 @@ $$('a[href^="#"]').forEach((a) => {
 const canvas = $('#gl');
 // Если WebGL недоступен — сайт работает без 3D
 let renderer = null;
-try {
+const NO_3D = document.documentElement.classList.contains('no-3d'); // телефон/планшет — см. index.html
+if (NO_3D) {
+  canvas.remove();
+} else try {
   renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;

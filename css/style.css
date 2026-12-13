@@ -269,10 +269,25 @@ main > section { position: relative; padding-left: var(--pad); padding-right: va
 
 /* ---------- колонка под камеру-навигацию справа (на широких экранах) ---------- */
 @media (min-width: 1001px) {
-  .reel, .about, .works, .services, .contact { padding-right: calc(40vw + var(--pad)); }
-  .reel__frame { width: 100%; }
+  html:not(.no-3d) :is(.reel, .about, .works, .services, .contact) { padding-right: calc(40vw + var(--pad)); }
+  html:not(.no-3d) .reel__frame { width: 100%; }
   .works { grid-template-columns: 1fr; }
   .works__title { position: relative; top: 0; margin-bottom: 48px; }
+}
+
+/* ---------- без 3D (телефоны, планшеты): LEVN edit одной строкой, без места под камеру ---------- */
+.no-3d .gl, .no-3d .hero__gap { display: none; }
+.no-3d .hero__title { --hs: min(17vw, 26vh); gap: .2em; }
+@media (max-width: 700px) {
+  /* на телефоне отступы между разделами короче — без пустых экранов */
+  .reel { padding-top: 12vh; padding-bottom: 4vh; }
+  .about { padding-top: 10vh; padding-bottom: 10vh; }
+  .about__facts { margin-top: 48px; }
+  .works { padding-top: 10vh; padding-bottom: 10vh; }
+  .services { padding-top: 8vh; padding-bottom: 12vh; }
+  .services__list { margin-top: 36px; }
+  .contact { min-height: auto; padding-top: 10vh; }
+  .footer { padding-top: 72px; }
 }
 
 /* ---------- адаптив ---------- */
