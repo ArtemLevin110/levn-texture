@@ -430,9 +430,10 @@ function renderFrame(time, dtMs) {
   lastScrollY = sy;
   scrollVel += (rawVel - scrollVel) * Math.min(1, dt * 12);
   const push = Math.tanh(scrollVel / 1400); // -1..1, мягко насыщается
-  springStep(wob.rx, push * 0.34, dt);   // кивок вперёд/назад
-  springStep(wob.rz, -push * 0.16, dt);  // крен
-  springStep(wob.y, -push * 0.35, dt);   // проседание
+  // при прокрутке вниз камера по инерции запрокидывается вверх (и наоборот)
+  springStep(wob.rx, -push * 0.2, dt);   // кивок
+  springStep(wob.rz, -push * 0.1, dt);   // крен
+  springStep(wob.y, -push * 0.22, dt);   // проседание
 
   // 2) Плавание в покое: медленное покачивание и поворот, чтобы камера не была картинкой
   const idle = reduceMotion ? 0 : 1;
