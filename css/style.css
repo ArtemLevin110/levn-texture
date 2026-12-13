@@ -32,7 +32,9 @@ body {
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
   transition: background-color .7s var(--ease), color .7s var(--ease);
+  /* clip, а не hidden: hidden на body в iOS делает body отдельным скроллером и ломает родную прокрутку */
   overflow-x: hidden;
+  overflow-x: clip;
 }
 body.is-loading { overflow: hidden; }
 a { color: inherit; text-decoration: none; }
@@ -281,6 +283,21 @@ main > section { position: relative; padding-left: var(--pad); padding-right: va
 /* ---------- без 3D (телефоны, планшеты): LEVN edit одной строкой, без места под камеру ---------- */
 .no-3d .gl, .no-3d .hero__gap { display: none; }
 .no-3d .hero__title { --hs: min(17vw, calc(26 * var(--vh))); gap: .2em; }
+/* лёгкая мобильная версия (js/mobile.js): без JS-анимаций, родной скролл */
+html.no-3d { scroll-behavior: smooth; }
+.no-3d .loader, .no-3d .progress, .no-3d .preview { display: none; }
+.no-3d .about__text .w { opacity: 1; }
+/* интро первого экрана — чистый CSS (не зависит от загрузки скрипта) */
+@keyframes m-rise { from { transform: translateY(110%); } to { transform: none; } }
+.no-3d .hero__word > span { animation: m-rise 1.1s var(--ease) both; }
+.no-3d .hero__edit > span { animation-delay: .12s; }
+/* появление блоков при прокрутке */
+.no-3d .m-reveal { opacity: 0; transform: translateY(24px); transition: opacity .7s ease, transform .9s var(--ease); }
+.no-3d .m-reveal.is-in { opacity: 1; transform: none; }
+@media (prefers-reduced-motion: reduce) {
+  html.no-3d { scroll-behavior: auto; }
+  .no-3d .m-reveal, .no-3d .hero__word > span { opacity: 1; transform: none; transition: none; animation: none; }
+}
 /* размытие под фиксированной шапкой на iOS очень дорогое при прокрутке — на телефонах сплошной фон */
 .no-3d .nav.is-scrolled { backdrop-filter: none; -webkit-backdrop-filter: none; background: var(--bg); }
 .no-3d body { transition: background-color .4s ease, color .4s ease; }
