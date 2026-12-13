@@ -113,26 +113,25 @@ main > section { position: relative; padding-left: var(--pad); padding-right: va
   display: grid; grid-template-rows: 1fr auto;
   padding-top: 110px; padding-bottom: 48px;
 }
+/* LEVN [камера] edit — камера встаёт в .hero__gap (позицию считает main.js) */
 .hero__title {
+  --hs: min(13.5vw, 24vh);
   position: relative; z-index: 1; /* под 3D-камерой */
   align-self: center; justify-self: center;
-  line-height: .8;
+  display: flex; align-items: center;
+  font-size: var(--hs);
+  line-height: .9;
 }
 .hero__word {
   display: inline-flex;
   font-weight: 800;
-  font-size: min(26vw, 44vh);
   letter-spacing: -.035em;
   overflow: hidden;
-  padding: .04em .06em .04em 0;
+  padding: .06em .06em .1em 0;
 }
 .hero__word > span { display: inline-block; will-change: transform; }
-.hero__edit {
-  position: absolute; right: .02em; bottom: -.18em;
-  font-size: min(8vw, 13vh); font-weight: 600; font-style: italic;
-  color: var(--red); letter-spacing: -.03em;
-  z-index: 3;
-}
+.hero__gap { width: calc(var(--hs) * 2.1); height: calc(var(--hs) * 1.1); flex: none; }
+.hero__edit { color: var(--red); font-style: italic; font-weight: 600; letter-spacing: -.03em; }
 .hero__bottom {
   display: flex; justify-content: space-between; align-items: flex-end; gap: 24px;
   position: relative; z-index: 3;
@@ -144,7 +143,7 @@ main > section { position: relative; padding-left: var(--pad); padding-right: va
 .reel { padding-top: 22vh; padding-bottom: 10vh; }
 .reel__frame {
   position: relative; z-index: 3;
-  width: min(70vw, 1160px);
+  width: min(60vw, 1060px);
   margin-top: 48px;
   aspect-ratio: 16 / 9;
   background: #0d0d0d;

@@ -15,7 +15,9 @@ const finePointer = matchMedia('(pointer: fine)').matches;
    ========================================================= */
 const MODEL_URL = 'models/camera.glb';
 // Поворот модели, чтобы объектив смотрел на зрителя (ось +Z). Подбирается под конкретный файл.
-const MODEL_FIX = { x: 0, y: -Math.PI / 2, z: 0 }; // у Canon со Sketchfab объектив смотрит в +X
+// у Canon со Sketchfab объектив смотрит в −Z, а корпус завален на ~22° — разворачиваем и выравниваем
+const MODEL_FIX = { x: 0, y: Math.PI, z: 0.37 };
+const SCREEN_MATERIAL = /^material\.016$/i;   // задний дисплей модели (Screen_2 — это верхний индикатор)
 
 // Материалы бесплатной версии модели плоские (почти всё roughness≈1, металл сделан серым пластиком,
 // плашки надписей без текстур — белые). Настраиваем по имени материала из файла.
@@ -138,6 +140,7 @@ function loadModel() {
         envNow = -1;
         setEnvIntensity(1);
         spin.add(wrap);
+        buildScreen(wrap, obj);
         resolve(wrap);
       },
       undefined,
@@ -149,18 +152,165 @@ function loadModel() {
   });
 }
 
+/* =========================================================
+   Экран камеры: меню разделов
+   Поверх экрана модели кладём свою плоскость с canvas-текстурой.
+   При прокрутке экран включается, активный раздел подсвечен, пункты кликабельны.
+   ========================================================= */
+const SCREEN_ITEMS = [
+  { id: 'reel', label: 'Шоурил' },
+  { id: 'about', label: 'Обо мне' },
+  { id: 'works', label: 'Работы' },
+  { id: 'services', label: 'Услуги' },
+  { id: 'contact', label: 'Контакт' },
+];
+const screenUI = { mesh: null, canvas: null, ctx: null, tex: null, on: 0, active: -2, hover: -2, drawnActive: -3, drawnHover: -3 };
+
+function buildScreen(wrap, obj) {
+  let target = null;
+  obj.traverse((o) => { if (o.isMesh && SCREEN_MATERIAL.test(o.material.name || '')) target = o; });
+  if (!target) { console.warn('Экран на модели не найден'); return; }
+
+  // Меню рисуется прямо на дисплее модели — по его собственной UV-развёртке (дисплей 3:2)
+  const W = 720, H = 480;
+  const canvas = document.createElement('canvas');
+  canvas.width = W; canvas.height = H;
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+
+  const mat = new THREE.MeshBasicMaterial({ map: tex, toneMapped: false });
+  mat.color.setScalar(0); // выключен — просто чёрный дисплей
+  target.material = mat;
+
+  Object.assign(screenUI, { mesh: target, canvas, ctx: canvas.getContext('2d'), tex, W, H });
+  drawScreen();
+}
+
+function drawScreen() {
+  const { ctx, W, H, active, hover } = screenUI;
+  if (!ctx) return;
+  ctx.fillStyle = '#0b0b0b';
+  ctx.fillRect(0, 0, W, H);
+
+  const padX = W * 0.07;
+  const top = H * 0.2;
+  ctx.font = `800 ${Math.round(H * 0.085)}px Montserrat, sans-serif`;
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#ecebe6';
+  ctx.fillText('LEVN', padX, top * 0.52);
+  const lw = ctx.measureText('LEVN ').width;
+  ctx.font = `italic 600 ${Math.round(H * 0.085)}px Montserrat, sans-serif`;
+  ctx.fillStyle = '#e3120b';
+  ctx.fillText('edit', padX + lw, top * 0.52);
+
+  const rowH = (H - top - H * 0.05) / SCREEN_ITEMS.length;
+  SCREEN_ITEMS.forEach((it, i) => {
+    const y = top + i * rowH;
+    const isActive = i === active;
+    if (isActive) {
+      ctx.fillStyle = '#e3120b';
+      ctx.fillRect(padX * 0.5, y + rowH * 0.08, W - padX, rowH * 0.84);
+    } else if (i === hover) {
+      ctx.fillStyle = 'rgba(236,235,230,.1)';
+      ctx.fillRect(padX * 0.5, y + rowH * 0.08, W - padX, rowH * 0.84);
+    }
+    ctx.font = `${isActive ? 700 : 500} ${Math.round(rowH * 0.42)}px Montserrat, sans-serif`;
+    ctx.fillStyle = isActive || i === hover ? '#ffffff' : 'rgba(236,235,230,.55)';
+    ctx.fillText(it.label, padX, y + rowH / 2);
+    if (isActive) ctx.fillText('›', W - padX * 1.3, y + rowH / 2);
+  });
+  screenUI.tex.needsUpdate = true;
+  screenUI.drawnActive = active;
+  screenUI.drawnHover = hover;
+}
+
+function updateScreen(dt) {
+  if (!screenUI.mesh) return;
+  // включается, как только посетитель начал прокручивать
+  const want = scrollY > innerHeight * 0.15 ? 1 : 0;
+  screenUI.on += (want - screenUI.on) * (1 - Math.exp(-dt * (want ? 3 : 6)));
+  // лёгкое мерцание при включении
+  const flicker = want && screenUI.on < 0.6 ? 0.6 + Math.random() * 0.4 : 1;
+  screenUI.mesh.material.color.setScalar(screenUI.on * flicker);
+
+  // активный раздел — тот, что пересекает середину экрана
+  const mid = scrollY + innerHeight * 0.5;
+  screenUI.active = SCREEN_ITEMS.findIndex(({ id }) => {
+    const el = document.getElementById(id);
+    const top = el.getBoundingClientRect().top + scrollY;
+    return mid >= top && mid < top + el.offsetHeight;
+  });
+  if (screenUI.active !== screenUI.drawnActive || screenUI.hover !== screenUI.drawnHover) drawScreen();
+}
+
+// клики и наведение по экрану
+const raycaster = new THREE.Raycaster();
+const ndc = new THREE.Vector2();
+function screenItemAt(clientX, clientY) {
+  if (!screenUI.mesh || screenUI.on < 0.5) return -1;
+  ndc.set((clientX / innerWidth) * 2 - 1, -(clientY / innerHeight) * 2 + 1);
+  raycaster.setFromCamera(ndc, view);
+  // луч проверяем только по дисплею (он лицевой стороной к зрителю — сзади не ловится), это дёшево
+  const hit = raycaster.intersectObject(screenUI.mesh, false)[0];
+  if (!hit || !hit.uv) return -1;
+  const y = (1 - hit.uv.y) * screenUI.H;
+  const top = screenUI.H * 0.2;
+  const rowH = (screenUI.H - top - screenUI.H * 0.05) / SCREEN_ITEMS.length;
+  const i = Math.floor((y - top) / rowH);
+  return i >= 0 && i < SCREEN_ITEMS.length ? i : -1;
+}
+// наведение проверяем не чаще раза за кадр
+let hoverPending = null;
+addEventListener('pointermove', (e) => {
+  if (!finePointer) return;
+  if (!hoverPending) requestAnimationFrame(() => {
+    const i = screenItemAt(hoverPending.x, hoverPending.y);
+    hoverPending = null;
+    screenUI.hover = i;
+    document.documentElement.style.cursor = i >= 0 ? 'pointer' : '';
+  });
+  hoverPending = { x: e.clientX, y: e.clientY };
+});
+addEventListener('click', (e) => {
+  const i = screenItemAt(e.clientX, e.clientY);
+  if (i < 0) return;
+  e.preventDefault();
+  e.stopPropagation();
+  lenis.scrollTo(document.getElementById(SCREEN_ITEMS[i].id), { duration: 1.8 });
+}, true);
+
 /* Позы камеры по секциям.
    x, y — доля от половины экрана (-1..1), r* — радианы, s — масштаб.
-   ry растёт — камера крутится; y падает — камера спускается. */
-const TAU = Math.PI * 2;
+   ry растёт — камера крутится; y падает — камера спускается.
+   ry = π + 2πk — к зрителю повёрнута задняя сторона с экраном-меню;
+   между разделами камера делает полный оборот. В контактах — объективом к зрителю.
+   Поза первого экрана вычисляется по промежутку между LEVN и edit (computeAnchors). */
+const PI = Math.PI;
+const TAU = PI * 2;
 const POSES = [
-  { id: 'hero',     x: 0.0,   y: 0.04,  rx: 0.18,  ry: -0.6,           rz: 0.04,  s: 1.0 },
-  { id: 'reel',     x: 0.76,  y: 0.0,   rx: 0.1,   ry: 1.9,            rz: -0.1,  s: 0.6 },
-  { id: 'about',    x: 0.6,   y: -0.08, rx: -0.12, ry: TAU + 0.9,      rz: 0.08,  s: 0.85 },
-  { id: 'works',    x: -0.6,  y: -0.32, rx: 0.25,  ry: TAU + 2.6,      rz: -0.06, s: 0.75 },
-  { id: 'services', x: 0.62,  y: -0.3,  rx: 0.3,   ry: 2 * TAU + 1.2,  rz: 0.1,   s: 0.75 },
-  { id: 'contact',  x: 0.5,   y: -0.28, rx: 0.1,   ry: 3 * TAU - 0.4,  rz: 0.0,   s: 1.0 },
+  { id: 'hero',     x: 0,     y: 0,     rx: 0.12, ry: -0.55,        rz: 0.03,  s: 1 },
+  { id: 'reel',     x: 0.6,   y: 0.02,  rx: 0.08, ry: PI - 0.3,     rz: -0.03, s: 0.85 },
+  { id: 'about',    x: 0.54,  y: -0.05, rx: 0.06, ry: 3 * PI + 0.25, rz: 0.03, s: 1.0 },
+  { id: 'works',    x: -0.52, y: -0.28, rx: 0.1,  ry: 5 * PI - 0.25, rz: -0.03, s: 0.82 },
+  { id: 'services', x: 0.54,  y: -0.24, rx: 0.08, ry: 7 * PI + 0.25, rz: 0.03, s: 1.0 },
+  { id: 'contact',  x: 0.5,   y: -0.26, rx: 0.1,  ry: 8 * PI - 0.4, rz: 0,     s: 1.1 },
 ];
+const baseScale = () => Math.min(halfH, halfW * 1.25) * (isMobile ? 0.26 : 0.36);
+
+// камера на первом экране — в промежутке между LEVN и edit, по его ширине
+function fitHeroPose() {
+  const gap = $('.hero__gap');
+  if (!gap) return;
+  const r = gap.getBoundingClientRect();
+  const cx = r.left + r.width / 2;
+  const cy = r.top + scrollY + r.height / 2;
+  const hero = POSES[0];
+  hero.x = (cx / innerWidth) * 2 - 1;
+  hero.y = 1 - (cy / innerHeight) * 2;
+  const ppu = innerHeight / (2 * halfH); // пикселей на единицу сцены
+  hero.s = (r.width * 0.9 / ppu) / MODEL_SIZE / baseScale();
+}
 const KEYS = ['x', 'y', 'rx', 'ry', 'rz', 's'];
 let anchors = [];
 let maxScroll = 1;
@@ -169,6 +319,7 @@ let maxScroll = 1;
 // (медленно докручиваясь и опускаясь), а перелетает в промежутке между секциями.
 function computeAnchors() {
   maxScroll = Math.max(1, document.documentElement.scrollHeight - innerHeight);
+  fitHeroPose();
   anchors = [];
   POSES.forEach((p, i) => {
     const el = $('#' + p.id);
@@ -177,7 +328,7 @@ function computeAnchors() {
     anchors.push({ at: Math.min(start, maxScroll), p });
     if (i > 0 && i < POSES.length - 1) {
       const end = top + el.offsetHeight - innerHeight * 0.95;
-      if (end > start + 80) anchors.push({ at: Math.min(end, maxScroll), p: { ...p, ry: p.ry + 0.7, y: p.y - 0.05 } });
+      if (end > start + 80) anchors.push({ at: Math.min(end, maxScroll), p: { ...p, ry: p.ry + 0.12, y: p.y - 0.05 } });
     }
   });
 }
@@ -229,8 +380,9 @@ function renderFrame(time, dtMs) {
   KEYS.forEach((key) => (cur[key] += (t[key] - cur[key]) * k));
   firstFrame = false;
 
-  const base = Math.min(halfH, halfW * 1.25) * (isMobile ? 0.2 : 0.29);
-  const xMul = isMobile ? 0.25 : 1;
+  const base = baseScale();
+  // на телефоне в разделах камера ближе к центру (на первом экране — точно в промежутке)
+  const xMul = isMobile && scrollY > innerHeight * 0.5 ? 0.25 : 1;
 
   // интро: камера опускается сверху с докруткой
   const iv = intro.v;
@@ -251,6 +403,7 @@ function renderFrame(time, dtMs) {
   key.intensity = 2.0 + darkMix * 0.8;
   setEnvIntensity(1 + darkMix * 0.3);
 
+  updateScreen(dt);
   renderer.render(scene, view);
 }
 
@@ -393,7 +546,6 @@ function hideLoader() {
 
 function playIntro() {
   gsap.from('.hero__word > span', { yPercent: 110, duration: 1.4, ease: 'expo.out', stagger: 0.07 });
-  gsap.from('.hero__edit', { opacity: 0, y: 30, duration: 1.4, delay: 0.35, ease: 'expo.out' });
   gsap.from('.hero__bottom > *, .nav > *', { opacity: 0, y: 16, duration: 1, delay: 0.2, stagger: 0.05, ease: 'expo.out' });
   gsap.to(intro, { v: 1, duration: 2.4, ease: 'expo.out' });
 }
