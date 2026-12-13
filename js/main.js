@@ -434,7 +434,8 @@ function renderFrame(time, dtMs) {
   scrollVel += (rawVel - scrollVel) * Math.min(1, dt * 12);
   const push = Math.tanh(scrollVel / 1400); // -1..1, мягко насыщается
   // при прокрутке вниз камера по инерции запрокидывается вверх (и наоборот)
-  springStep(wob.rx, -push * 0.2, dt);   // кивок
+  // (знак учитывает порядок поворотов YXZ и разворот камеры экраном к зрителю)
+  springStep(wob.rx, push * 0.2, dt);    // кивок
   springStep(wob.rz, 0, dt);             // крен от прокрутки убран: наклон строго вертикальный
   springStep(wob.y, -push * 0.22, dt);   // проседание
 
