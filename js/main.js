@@ -47,13 +47,35 @@ function tuneMaterial(m) {
 }
 const MODEL_SIZE = 3.6; // размер модели по самой длинной стороне (в единицах сцены)
 
+// Телефон/планшет (узкий экран или сенсор) — класс ставится в <head> index.html.
+// На них: без 3D, без плавного скролла Lenis (родной скролл iOS/Android плавнее и не лагает в Telegram).
+const NO_3D = document.documentElement.classList.contains('no-3d');
+
 /* =========================================================
-   Плавный скролл
+   Скролл: Lenis на компьютере, родной — на телефонах
    ========================================================= */
-const lenis = new Lenis({ lerp: 0.085, smoothWheel: true });
-lenis.on('scroll', ScrollTrigger.update);
-gsap.ticker.add((time) => lenis.raf(time * 1000));
+// Минимальная замена Lenis с тем же интерфейсом (on / scrollTo / stop / start / raf / velocity)
+function createNativeScroll() {
+  const handlers = [];
+  addEventListener('scroll', () => handlers.forEach((h) => h({ scroll: scrollY })), { passive: true });
+  return {
+    velocity: 0,
+    on: (event, fn) => { if (event === 'scroll') handlers.push(fn); },
+    scrollTo: (target) => {
+      const y = typeof target === 'number' ? target : target.getBoundingClientRect().top + scrollY;
+      window.scrollTo({ top: y, behavior: reduceMotion ? 'auto' : 'smooth' });
+    },
+    stop() {}, start() {}, raf() {},
+  };
+}
+const lenis = NO_3D ? createNativeScroll() : new Lenis({ lerp: 0.085, smoothWheel: true });
+if (!NO_3D) {
+  lenis.on('scroll', ScrollTrigger.update);
+  gsap.ticker.add((time) => lenis.raf(time * 1000));
+}
 gsap.ticker.lagSmoothing(0);
+// на телефонах адресная строка при прокрутке меняет высоту окна — не пересчитываем из-за этого анимации
+ScrollTrigger.config({ ignoreMobileResize: true });
 
 $$('a[href^="#"]').forEach((a) => {
   a.addEventListener('click', (e) => {
@@ -72,7 +94,6 @@ $$('a[href^="#"]').forEach((a) => {
 const canvas = $('#gl');
 // Если WebGL недоступен — сайт работает без 3D
 let renderer = null;
-const NO_3D = document.documentElement.classList.contains('no-3d'); // телефон/планшет — см. index.html
 if (NO_3D) {
   canvas.remove();
 } else try {
@@ -486,10 +507,11 @@ lenis.on('scroll', ({ scroll }) => {
   lastY = scroll;
 });
 
-gsap.ticker.add((time, dt) => {
-  renderFrame(time, dt);
-  progress.style.transform = `scaleX(${THREE.MathUtils.clamp(scrollY / maxScroll, 0, 1)})`;
-});
+// полоска прогресса — только при прокрутке, а не каждый кадр
+const updateProgress = () => { progress.style.transform = `scaleX(${THREE.MathUtils.clamp(scrollY / maxScroll, 0, 1)})`; };
+lenis.on('scroll', updateProgress);
+// 3D рендерится каждый кадр только там, где он есть
+if (!NO_3D) gsap.ticker.add((time, dt) => renderFrame(time, dt));
 
 /* =========================================================
    Анимации секций
@@ -517,10 +539,15 @@ function setupScrollAnimations() {
     gsap.from(el, { y: 50, opacity: 0, duration: 1.2, ease: 'expo.out', scrollTrigger: { trigger: el, start: 'top 85%' } });
   });
 
-  gsap.fromTo('.reel__frame',
-    { clipPath: 'inset(42% 0% 42% 0% round 14px)' },
-    { clipPath: 'inset(0% 0% 0% 0% round 14px)', ease: 'none',
-      scrollTrigger: { trigger: '.reel__frame', start: 'top 92%', end: 'top 35%', scrub: true } });
+  if (NO_3D) {
+    // на телефоне — простое появление (маска по скроллу перерисовывает кадр на каждом пикселе прокрутки)
+    gsap.from('.reel__frame', { y: 40, opacity: 0, duration: 1, ease: 'expo.out', scrollTrigger: { trigger: '.reel__frame', start: 'top 88%' } });
+  } else {
+    gsap.fromTo('.reel__frame',
+      { clipPath: 'inset(42% 0% 42% 0% round 14px)' },
+      { clipPath: 'inset(0% 0% 0% 0% round 14px)', ease: 'none',
+        scrollTrigger: { trigger: '.reel__frame', start: 'top 92%', end: 'top 35%', scrub: true } });
+  }
 
   [['.works__list li', '.works__list'], ['.services__list li', '.services__list'], ['.about__facts > div', '.about__facts']].forEach(([items, trigger]) => {
     gsap.from(items, { y: 36, opacity: 0, stagger: 0.07, duration: 1, ease: 'expo.out', scrollTrigger: { trigger, start: 'top 82%' } });
@@ -620,7 +647,14 @@ function playIntro() {
    Старт
    ========================================================= */
 resize();
-addEventListener('resize', () => { resize(); ScrollTrigger.refresh(); });
+// пересчёт только при смене ширины: на телефонах высота «прыгает» от адресной строки во время прокрутки
+let lastW = innerWidth;
+addEventListener('resize', () => {
+  if (NO_3D && innerWidth === lastW) return;
+  lastW = innerWidth;
+  resize();
+  ScrollTrigger.refresh();
+});
 ScrollTrigger.addEventListener('refresh', computeLayout);
 
 setupScrollAnimations();

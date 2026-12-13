@@ -278,6 +278,20 @@ main > section { position: relative; padding-left: var(--pad); padding-right: va
 /* ---------- без 3D (телефоны, планшеты): LEVN edit одной строкой, без места под камеру ---------- */
 .no-3d .gl, .no-3d .hero__gap { display: none; }
 .no-3d .hero__title { --hs: min(17vw, 26vh); gap: .2em; }
+/* размытие под фиксированной шапкой на iOS очень дорогое при прокрутке — на телефонах сплошной фон */
+.no-3d .nav.is-scrolled { backdrop-filter: none; -webkit-backdrop-filter: none; background: var(--bg); }
+.no-3d body { transition: background-color .4s ease, color .4s ease; }
+/* на сенсорных экранах hover «залипает» после нажатия (iOS) — отключаем hover-эффекты */
+@media (hover: none) {
+  .nav__cta:hover { background: var(--fg); color: var(--bg); }
+  .works__list a:hover { color: inherit; }
+  .works__list a:hover::before { transform: scaleY(0); }
+  .works__list a:hover .w-title { transform: none; }
+  .works__list a:hover .w-type, .works__list a:hover .w-year { color: var(--dim); }
+  .contact__links a:hover { background: none; color: inherit; border-color: var(--line); }
+  .contact__mail:hover, .footer a:hover { color: inherit; }
+  .reel__play:hover { transform: none; }
+}
 @media (max-width: 700px) {
   /* на телефоне отступы между разделами короче — без пустых экранов */
   .reel { padding-top: 12vh; padding-bottom: 4vh; }
