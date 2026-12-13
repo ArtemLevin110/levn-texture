@@ -16,7 +16,33 @@ const finePointer = matchMedia('(pointer: fine)').matches;
 const MODEL_URL = 'models/camera.glb';
 // Поворот модели, чтобы объектив смотрел на зрителя (ось +Z). Подбирается под конкретный файл.
 const MODEL_FIX = { x: 0, y: -Math.PI / 2, z: 0 }; // у Canon со Sketchfab объектив смотрит в +X
-const MIN_ROUGHNESS = 0.42; // корпус из файла слишком глянцевый — делаем матовее (стекло не трогаем)
+
+// Материалы бесплатной версии модели плоские (почти всё roughness≈1, металл сделан серым пластиком,
+// плашки надписей без текстур — белые). Настраиваем по имени материала из файла.
+const MATERIAL_TUNE = [
+  // плашки, где должны быть текстуры надписей, — под цвет корпуса
+  // (у LABELS3 в файле белое свечение emissive = 1 — гасим)
+  { match: /^labels/i,                       color: 0x0b0b0b, roughness: 0.38, metalness: 0, emissive: 0x000000 },
+  // металлические детали: башмак, кольца, винты
+  { match: /^(metal_white|metal_polished|srebro)/i, color: 0x6e6e6e, roughness: 0.3, metalness: 1 },
+  { match: /^lens_text/i,                    color: 0xd8d8d8, roughness: 0.5,  metalness: 0 },
+  // корпус: полуглянцевый чёрный пластик
+  { match: /^(plasticmaterial|shiny_plastic|metal_black|material\.01[46])/i, color: 0x0c0c0c, roughness: 0.3, metalness: 0 },
+  { match: /^leather/i,                      color: 0x111111, roughness: 0.62, metalness: 0 },
+  { match: /^(rubber|guma)/i,                color: 0x0a0a0a, roughness: 0.55, metalness: 0 },
+  // экран и стекло видоискателя
+  { match: /^(screen|glass\.)/i,             color: 0x050505, roughness: 0.06, metalness: 0.2 },
+  { match: /^material\.015/i,                roughness: 0.35 }, // красное кольцо объектива
+];
+function tuneMaterial(m) {
+  const rule = MATERIAL_TUNE.find((r) => r.match.test(m.name || ''));
+  if (!rule) return;
+  if (rule.color !== undefined) m.color.setHex(rule.color);
+  if (rule.roughness !== undefined) m.roughness = rule.roughness;
+  if (rule.metalness !== undefined) m.metalness = rule.metalness;
+  if (rule.emissive !== undefined && m.emissive) m.emissive.setHex(rule.emissive);
+  m.needsUpdate = true;
+}
 const MODEL_SIZE = 3.6; // размер модели по самой длинной стороне (в единицах сцены)
 
 /* =========================================================
@@ -105,8 +131,7 @@ function loadModel() {
           if (o.isMesh && o.material) {
             [].concat(o.material).forEach((m) => {
               if ('envMapIntensity' in m) envMaterials.add(m);
-              const isGlass = m.transmission > 0 || m.transparent;
-              if (!isGlass && 'roughness' in m) m.roughness = Math.max(m.roughness, MIN_ROUGHNESS);
+              tuneMaterial(m);
             });
           }
         });
