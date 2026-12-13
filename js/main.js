@@ -250,12 +250,6 @@ function drawScreen(time = 0) {
   // разделитель и нижняя строка
   const lineY = MENU_TOP + SCREEN_ITEMS.length * MENU_ROW + 8;
   ctx.fillRect(68, lineY, 420, 2);
-  ctx.font = vhsFont(20);
-  const s = Math.floor(time);
-  const tc = `${String(Math.floor(s / 60) % 60).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}:${String(Math.floor((time % 1) * 25)).padStart(2, '0')}`;
-  ctx.fillText(`SP  ${tc}`, 36, H - 26);
-  ctx.textAlign = 'right';
-  ctx.fillText('ВЫБОР: КЛИК', W - 36, H - 26);
   ctx.restore();
 
   // сбой: иногда сдвигаем полосу кадра по горизонтали
@@ -398,6 +392,17 @@ const cur = { x: 0, y: 0, rx: 0, ry: 0, rz: 0, s: 1 };
 let firstFrame = true;
 let darkMix = 0;
 
+// затухающая пружина: x тянется к цели, v — скорость; k — жёсткость, d — демпфирование
+const wob = { rx: { x: 0, v: 0 }, rz: { x: 0, v: 0 }, y: { x: 0, v: 0 } };
+function springStep(s, targetVal, dt, k = 55, d = 7) {
+  const steps = Math.ceil(dt / 0.016); // устойчиво и при редких кадрах
+  const h = dt / steps;
+  for (let i = 0; i < steps; i++) {
+    s.v += ((targetVal - s.x) * k - s.v * d) * h;
+    s.x += s.v * h;
+  }
+}
+
 function renderFrame(time, dtMs) {
   if (!renderer) return;
   const dt = Math.min(dtMs / 1000, 0.1);
@@ -410,9 +415,17 @@ function renderFrame(time, dtMs) {
   const iv = intro.v;
   const drop = (1 - iv) * halfH * 1.8;
 
-  rig.position.set(cur.x * halfW, cur.y * halfH + drop, 0);
+  // «живая» камера: от скорости прокрутки она кренится и проседает, а при остановке
+  // пружинит обратно с лёгким перехлёстом (затухающая пружина). Плюс едва заметное «дыхание».
+  const push = Math.tanh((lenis.velocity || 0) / 35); // -1..1, мягко насыщается на быстрой прокрутке
+  springStep(wob.rx, push * 0.22, dt);   // кивок вперёд/назад
+  springStep(wob.rz, -push * 0.1, dt);   // крен
+  springStep(wob.y, -push * 0.22, dt);   // проседание
+  const breathe = reduceMotion ? 0 : Math.sin(time * 1.3);
+
+  rig.position.set(cur.x * halfW, cur.y * halfH + drop + wob.y.x + breathe * 0.04, 0);
   rig.scale.setScalar(baseScale() * cur.s);
-  spin.rotation.set(cur.rx, cur.ry, cur.rz);
+  spin.rotation.set(cur.rx + wob.rx.x, cur.ry + Math.sin(time * 0.7) * 0.03, cur.rz + wob.rz.x + breathe * 0.012);
 
   // на тёмном фоне — сильнее контровой свет и отражения
   const wantDark = document.body.classList.contains('is-dark') ? 1 : 0;
