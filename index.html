@@ -28,7 +28,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500&family=Montserrat:ital,wght@0,400;0,500;0,600;0,700;0,800;1,500&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css?v=2026121422001">
+  <link rel="stylesheet" href="css/style.css?v=2026121423001">
   <!-- three.js r162 — последняя версия с поддержкой WebGL1 (нужно для слабых/виртуальных видеокарт) -->
   <script type="importmap">
     {
@@ -109,20 +109,19 @@
     </section>
 
     <!-- Услуги: слайд закрепляется, прокрутка листает веер карточек; после последней — страница едет дальше.
-         У каждой карточки свой цвет: --c1 (яркий), --c2 (глубокий), --ink (цвет текста на цвете). -->
+         У каждой карточки свой цвет свечения: --c1 (яркий), --c2 (глубокий). -->
     <section class="services" id="services">
       <div class="services__stage">
-        <span class="services__cam" aria-hidden="true"></span><!-- сюда на время слайда встаёт 3D-камера -->
         <h2 class="title services__title">Что я делаю</h2>
         <ul class="services__fan">
-          <li class="svc" style="--c1:#c6ff1a; --c2:#2c5200; --ink:#0b0b0b"><b>Монтаж</b><p>Структура, ритм и история — от черновой сборки до финала.</p></li>
-          <li class="svc" style="--c1:#ff5a1f; --c2:#6e1604; --ink:#fff"><b>Моушн-дизайн</b><p>Анимация, титры и переходы в After Effects.</p></li>
-          <li class="svc" style="--c1:#1fd6b4; --c2:#05463f; --ink:#0b0b0b"><b>Цветокоррекция</b><p>Грейдинг в DaVinci Resolve и единый стиль серии.</p></li>
-          <li class="svc" style="--c1:#8d6bff; --c2:#24125e; --ink:#fff"><b>Звук</b><p>Саунд-дизайн, чистка голоса и сведение.</p></li>
+          <li class="svc" style="--c1:#c6ff1a; --c2:#2c5200"><span class="svc__glow"></span><b>Монтаж</b><p>Структура, ритм и история — от черновой сборки до финала.</p></li>
+          <li class="svc" style="--c1:#ff5a1f; --c2:#6e1604"><span class="svc__glow"></span><b>Моушн-дизайн</b><p>Анимация, титры и переходы в After Effects.</p></li>
+          <li class="svc" style="--c1:#1fd6b4; --c2:#05463f"><span class="svc__glow"></span><b>Цветокоррекция</b><p>Грейдинг в DaVinci Resolve и единый стиль серии.</p></li>
+          <li class="svc" style="--c1:#8d6bff; --c2:#24125e"><span class="svc__glow"></span><b>Звук</b><p>Саунд-дизайн, чистка голоса и сведение.</p></li>
         </ul>
       </div>
-      <!-- шаги прокрутки для телефона (IntersectionObserver): по одному на карточку -->
-      <div class="services__steps" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+      <!-- шаги прокрутки для телефона (IntersectionObserver): по одному на карточку + уход слайда -->
+      <div class="services__steps" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
     </section>
 
     <section class="contact" id="contact">
@@ -152,7 +151,7 @@
        Компьютер — GSAP + ScrollTrigger + Lenis (локально в /vendor) и js/main.js с 3D-камерой. -->
   <script>
     (function () {
-      var V = '2026121422001';
+      var V = '2026121423001';
       function load(src, isModule) {
         return new Promise(function (resolve, reject) {
           var s = document.createElement('script');
