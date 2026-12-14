@@ -91,7 +91,7 @@ export async function createTiles(host, items) {
   canvas.className = 'svc3d__gl';
   canvas.setAttribute('aria-hidden', 'true');
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'low-power' });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.2));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.setClearColor(0x000000, 0);
   host.appendChild(canvas);
@@ -188,10 +188,15 @@ export async function createTiles(host, items) {
   function frame() {
     raf = 0;
     if (!visible) return;
-    const t = reduce ? 0 : clock.getElapsedTime();
+    const now = clock.getElapsedTime();
+    if (!reduce && !pointer && now - last < 1 / 30 - 0.001) {
+      kick();
+      return;
+    }
+    const t = reduce ? 0 : now;
     // каждая плитка медленно и чуть-чуть покачивается вокруг своего наклона
     if (pointer) pick();
-    const now = clock.getElapsedTime(), dt = Math.min(now - last, 0.1); last = now;
+    const dt = Math.min(now - last, 0.1); last = now;
     const ease = 1 - Math.exp(-dt * 9), easeD = 1 - Math.exp(-dt * 6);
     const gz = Math.sin(t * 0.12) * 0.06;
     group.rotation.z = gz;

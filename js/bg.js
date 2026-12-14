@@ -54,8 +54,11 @@ vec3 scene(vec2 p, out float strength) {
     float par = 1.0 / (1.0 + z * 0.8);
     float x = p.x + uMouse.x * 0.05 * par + t * 0.02 * par + z * 3.7;
     float base = -0.18 - 0.11 * (3.0 - z) - uScroll * 0.55 * par;
+    // Верхняя граница хребта: fbm < 1, ridge <= 1. Выше видим только небо.
+    if (p.y > base + 0.28 + 0.08 * par + 0.004) continue;
     float ridge = 1.0 - abs(noise(vec2(x * 2.2, z * 7.0)) * 2.0 - 1.0);
     float hgt = base + 0.28 * fbm(vec2(x * 1.3, z * 5.0)) + 0.08 * ridge * par;
+    if (p.y > hgt + 0.004) continue;
     float inside = smoothstep(0.004, -0.004, p.y - hgt);
     float tex = fbm(vec2(x * 9.0, p.y * 9.0)) * 0.35;
     float haze = clamp(z * mix(0.24, 0.2, uDark) + mix(0.1, 0.0, uDark), 0.0, 0.85);
@@ -129,10 +132,12 @@ export function createBackground(look) {
   document.body.prepend(canvas);
 
   // фон мягкий — рендерим в пониженном разрешении (слабая видеокарта), браузер растягивает
-  const SCALE = 0.4;
+  let lastDraw = -1;
   function resize() {
-    canvas.width = Math.max(2, Math.round(innerWidth * SCALE));
-    canvas.height = Math.max(2, Math.round(innerHeight * SCALE));
+    lastDraw = -1;
+    const scale = Math.min(0.4, Math.sqrt(185000 / (innerWidth * innerHeight)));
+    canvas.width = Math.max(2, Math.round(innerWidth * scale));
+    canvas.height = Math.max(2, Math.round(innerHeight * scale));
     gl.viewport(0, 0, canvas.width, canvas.height);
     gl.uniform2f(U.uRes, canvas.width, canvas.height);
   }
@@ -146,6 +151,9 @@ export function createBackground(look) {
     update(s) {
       if (document.hidden) return;
       phase += s.dt * (0.12 + Math.abs(s.vel) * 0.9);
+      // Фаза накапливается каждый кадр, но медленные облака обновляем реже.
+      if (s.time - lastDraw < 1 / (s.lowPower ? 15 : 24) - 0.001) return;
+      lastDraw = s.time;
       const aspect = canvas.width / canvas.height;
       gl.uniform1f(U.uTime, s.time);
       gl.uniform1f(U.uPhase, phase);

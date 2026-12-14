@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
-const { gsap, ScrollTrigger, Lenis } = window;
+const { gsap, ScrollTrigger } = window;
 gsap.registerPlugin(ScrollTrigger);
 
 const $ = (s, el = document) => el.querySelector(s);
@@ -65,26 +65,10 @@ if (LOOK) {
 const isDarkNow = () => BASE_DARK || document.body.classList.contains('is-dark');
 
 /* =========================================================
-   Скролл: Lenis на компьютере, родной — на телефонах
+   Нативная прокрутка не ждёт отрисовки WebGL. Плавность нужна только ссылкам.
    ========================================================= */
-// Минимальная замена Lenis с тем же интерфейсом (on / scrollTo / stop / start / raf / velocity)
-function createNativeScroll() {
-  const handlers = [];
-  addEventListener('scroll', () => handlers.forEach((h) => h({ scroll: scrollY })), { passive: true });
-  return {
-    velocity: 0,
-    on: (event, fn) => { if (event === 'scroll') handlers.push(fn); },
-    scrollTo: (target) => {
-      const y = typeof target === 'number' ? target : target.getBoundingClientRect().top + scrollY;
-      window.scrollTo({ top: y, behavior: reduceMotion ? 'auto' : 'smooth' });
-    },
-    stop() {}, start() {}, raf() {},
-  };
-}
-const lenis = NO_3D ? createNativeScroll() : new Lenis({ lerp: 0.085, smoothWheel: true });
-if (!NO_3D) {
-  lenis.on('scroll', ScrollTrigger.update);
-  gsap.ticker.add((time) => lenis.raf(time * 1000));
+function scrollToSection(target) {
+  window.scrollTo({ top: target.getBoundingClientRect().top + scrollY, behavior: reduceMotion ? 'instant' : 'smooth' });
 }
 gsap.ticker.lagSmoothing(0);
 // на телефонах адресная строка при прокрутке меняет высоту окна — не пересчитываем из-за этого анимации
@@ -97,7 +81,7 @@ $$('a[href^="#"]').forEach((a) => {
     const target = $(id);
     if (!target) return;
     e.preventDefault();
-    lenis.scrollTo(id === '#hero' ? 0 : target, { duration: 1.8 });
+    scrollToSection(target);
   });
 });
 
@@ -111,7 +95,7 @@ if (NO_3D) {
   canvas.remove();
 } else try {
   renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.0;
 } catch (err) {
@@ -217,7 +201,9 @@ function buildScreen(wrap, obj) {
   canvas.width = W; canvas.height = H;
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 8;
+  tex.anisotropy = 2;
+  tex.generateMipmaps = false;
+  tex.minFilter = THREE.LinearFilter;
 
   const mat = new THREE.MeshBasicMaterial({ map: tex, toneMapped: false });
   mat.color.setScalar(0); // выключен — просто чёрный дисплей
@@ -234,9 +220,16 @@ const MENU_ROW = 60;
 const VHS_GREEN = '#86ff6e';
 const vhsFont = (size, weight = 500) => `${weight} ${size}px "IBM Plex Mono", ui-monospace, monospace`;
 
-function drawScreen(time = 0) {
-  const { ctx, W, H, active, hover } = screenUI;
-  if (!ctx) return;
+// Текст с размытыми тенями меняется только при смене пункта или мигании PLAY.
+const menuLayer = document.createElement('canvas');
+function drawMenu(blink) {
+  const { W, H, active, hover } = screenUI;
+  if (menuLayer.width !== W) {
+    menuLayer.width = W;
+    menuLayer.height = H;
+  }
+  const ctx = menuLayer.getContext('2d');
+
 
   // фон с виньеткой
   const bg = ctx.createRadialGradient(W / 2, H / 2, H * 0.1, W / 2, H / 2, W * 0.62);
@@ -255,7 +248,7 @@ function drawScreen(time = 0) {
   // верхняя строка
   ctx.font = vhsFont(24);
   ctx.fillText('LEVN EDIT', 36, 34);
-  const blink = Math.floor(time * 1.25) % 2 === 0;
+
   ctx.textAlign = 'right';
   ctx.fillText(blink ? 'PLAY ▶' : 'PLAY  ', W - 36, 34);
   ctx.textAlign = 'center';
@@ -292,6 +285,17 @@ function drawScreen(time = 0) {
   ctx.fillRect(68, lineY, 420, 2);
   ctx.restore();
 
+  Object.assign(screenUI, { drawnActive: active, drawnHover: hover, blink });
+}
+
+function drawScreen(time = 0) {
+  const { ctx, W, H, active, hover } = screenUI;
+  const blink = Math.floor(time * 1.25) % 2 === 0;
+  if (active !== screenUI.drawnActive || hover !== screenUI.drawnHover || blink !== screenUI.blink) {
+    drawMenu(blink);
+  }
+  ctx.drawImage(menuLayer, 0, 0);
+
   // сбой: иногда сдвигаем полосу кадра по горизонтали
   if (Math.random() < 0.06) {
     const sy = Math.random() * H, sh = 6 + Math.random() * 22;
@@ -305,11 +309,13 @@ function drawScreen(time = 0) {
     ctx.fillStyle = `rgba(190,255,180,${Math.random() * 0.18})`;
     ctx.fillRect(Math.random() * W, band + Math.random() * 34, 8 + Math.random() * 40, 1);
   }
-  // шум
+  // Шум без разбора сотен уникальных CSS-цветов на каждом кадре.
+  ctx.fillStyle = '#aaffa0';
   for (let k = 0; k < 420; k++) {
-    ctx.fillStyle = `rgba(170,255,160,${Math.random() * 0.09})`;
+    ctx.globalAlpha = Math.random() * 0.09;
     ctx.fillRect(Math.random() * W, Math.random() * H, 2, 1);
   }
+  ctx.globalAlpha = 1;
   // сканлайны
   ctx.fillStyle = 'rgba(0,0,0,.3)';
   for (let y = 0; y < H; y += 3) ctx.fillRect(0, y, W, 1);
@@ -324,18 +330,14 @@ function updateScreen(dt, time) {
   const want = scrollY > innerHeight * 0.15 ? 1 : 0;
   screenUI.on += (want - screenUI.on) * (1 - Math.exp(-dt * (want ? 3 : 6)));
   // мерцание при включении
-  const flicker = want && screenUI.on < 0.7 ? 0.5 + Math.random() * 0.5 : 0.94 + Math.random() * 0.06;
+  const flicker = reduceMotion ? 1 : want && screenUI.on < 0.7 ? 0.5 + Math.random() * 0.5 : 0.94 + Math.random() * 0.06;
   screenUI.mesh.material.color.setScalar(screenUI.on * flicker);
 
-  // активный раздел — тот, что пересекает середину экрана
+  if (screenUI.on <= 0.01) return;
   const mid = scrollY + innerHeight * 0.5;
-  screenUI.active = SCREEN_ITEMS.findIndex(({ id }) => {
-    const el = document.getElementById(id);
-    const top = el.getBoundingClientRect().top + scrollY;
-    return mid >= top && mid < top + el.offsetHeight;
-  });
-  // экран живой (шум, трекинг) — перерисовываем ~30 раз в секунду, пока он включён
-  if (screenUI.on > 0.01 && time - screenLastDraw > 1 / 30) {
+  screenUI.active = sectionBounds.findIndex(({ top, bottom }) => mid >= top && mid < bottom);
+  const changed = screenUI.active !== screenUI.drawnActive || screenUI.hover !== screenUI.drawnHover;
+  if (changed || (!reduceMotion && time - screenLastDraw >= 1 / 12)) {
     drawScreen(time);
     screenLastDraw = time;
   }
@@ -372,7 +374,7 @@ addEventListener('click', (e) => {
   if (i < 0) return;
   e.preventDefault();
   e.stopPropagation();
-  lenis.scrollTo(document.getElementById(SCREEN_ITEMS[i].id), { duration: 1.8 });
+  scrollToSection(document.getElementById(SCREEN_ITEMS[i].id));
 }, true);
 
 /* Позы камеры. x, y — доля от половины экрана (-1..1), r* — радианы, s — масштаб.
@@ -400,9 +402,14 @@ function fitHeroPose() {
 }
 const KEYS = ['x', 'y', 'rx', 'ry', 'rz', 's'];
 let maxScroll = 1;
+let sectionBounds = [];
 
 function computeLayout() {
   maxScroll = Math.max(1, document.documentElement.scrollHeight - innerHeight);
+  sectionBounds = SCREEN_ITEMS.map(({ id }) => {
+    const rect = document.getElementById(id).getBoundingClientRect();
+    return { top: rect.top + scrollY, bottom: rect.bottom + scrollY };
+  });
   fitHeroPose();
 }
 
@@ -415,10 +422,17 @@ function sampleAt(y) {
   return target;
 }
 
+// Если в течение секунды кадры стабильно длиннее 25 мс, уменьшаем только буфер 3D.
+let lowPower = false, sampleMs = 0, slowMs = 0;
+function sizeCamera(w, h) {
+  const ratio = Math.min(devicePixelRatio, lowPower ? 1 : 1.35,
+    Math.sqrt((lowPower ? 840000 : 1600000) / (w * h)));
+  renderer.setDrawingBufferSize(w, h, ratio);
+}
 let halfH = 1, halfW = 1, isMobile = false;
 function resize() {
   const w = innerWidth, h = innerHeight;
-  if (renderer) renderer.setSize(w, h, false);
+  if (renderer) sizeCamera(w, h);
   view.aspect = w / h;
   view.updateProjectionMatrix();
   halfH = Math.tan(THREE.MathUtils.degToRad(view.fov / 2)) * view.position.z;
@@ -449,9 +463,31 @@ function springStep(s, targetVal, dt, k = 55, d = 7) {
   }
 }
 
+let lastRender = 0, activeUntil = 0, pointerX = 0, pointerY = 0;
 function renderFrame(time, dtMs) {
-  if (!renderer) return;
-  const dt = Math.min(dtMs / 1000, 0.1);
+  if (!renderer || document.hidden) return;
+  if (!lowPower && intro.v === 1 && dtMs < 120) {
+    sampleMs += dtMs;
+    if (dtMs > 25) slowMs += dtMs;
+    if (sampleMs >= 1000) {
+      if (slowMs > 0.6 * sampleMs) {
+        lowPower = true;
+        sizeCamera(innerWidth, innerHeight);
+      }
+      sampleMs = slowMs = 0;
+    }
+  }
+  // Прокрутка и курсор работают с частотой экрана. В покое камера медленно покачивается.
+  if (scrollY !== lastScrollY || Math.abs(mouse.x - pointerX) + Math.abs(mouse.y - pointerY) > 0.001) {
+    activeUntil = time + 0.65;
+    pointerX = mouse.x;
+    pointerY = mouse.y;
+  }
+  const elapsed = time - lastRender;
+  const fps = time > activeUntil && intro.v === 1 ? (lowPower ? 20 : 30) : 60;
+  if (!firstFrame && elapsed < 1 / fps - 0.001) return;
+  const dt = Math.min(firstFrame ? dtMs / 1000 : elapsed, 0.1);
+  lastRender = time;
   const t = sampleAt(scrollY);
   const k = firstFrame ? 1 : 1 - Math.exp(-dt * 4.5);
   KEYS.forEach((key) => (cur[key] += (t[key] - cur[key]) * k));
@@ -509,7 +545,7 @@ function renderFrame(time, dtMs) {
   if (bg) {
     pulse += ((pulseOn ? 1 : 0) - pulse) * (1 - Math.exp(-dt * 5));
     bg.update({
-      time, dt,
+      time, dt, lowPower,
       scroll: scrollY / innerHeight,
       vel: push,
       dark: darkMix,
@@ -533,16 +569,17 @@ $$('.works__list a').forEach((a) => {
 const progress = $('.progress i');
 const nav = $('.nav');
 let lastY = 0;
-lenis.on('scroll', ({ scroll }) => {
+addEventListener('scroll', () => {
+  const scroll = scrollY;
   nav.classList.toggle('is-scrolled', scroll > innerHeight * 0.5);
   nav.classList.toggle('is-hidden', scroll > innerHeight && scroll > lastY + 2);
   if (scroll < lastY - 2 || scroll < innerHeight) nav.classList.remove('is-hidden');
   lastY = scroll;
-});
+}, { passive: true });
 
 // полоска прогресса — только при прокрутке, а не каждый кадр
 const updateProgress = () => { progress.style.transform = `scaleX(${THREE.MathUtils.clamp(scrollY / maxScroll, 0, 1)})`; };
-lenis.on('scroll', updateProgress);
+addEventListener('scroll', updateProgress, { passive: true });
 // 3D рендерится каждый кадр только там, где он есть
 if (!NO_3D) gsap.ticker.add((time, dt) => renderFrame(time, dt));
 
@@ -597,11 +634,16 @@ function setupScrollAnimations() {
    ========================================================= */
 function setupPreview() {
   if (!finePointer) return;
+  if (!$$('.works__list a').some((a) => a.dataset.video)) {
+    $$('.works__list a[href="#"]').forEach((a) => a.addEventListener('click', (e) => e.preventDefault()));
+    return;
+  }
   const box = $('.preview');
   const video = $('video', box);
   const pos = { x: 0, y: 0, tx: 0, ty: 0 };
   addEventListener('pointermove', (e) => { pos.tx = e.clientX; pos.ty = e.clientY; });
   gsap.ticker.add(() => {
+    if (!box.classList.contains('is-on')) return;
     pos.x += (pos.tx - pos.x) * 0.14;
     pos.y += (pos.ty - pos.y) * 0.14;
     box.style.translate = `${pos.x + 28}px ${pos.y - box.offsetHeight / 2}px`;
@@ -653,9 +695,13 @@ function setupReel() {
 function runLoader() {
   const loader = $('.loader');
   document.body.classList.add('is-loading');
-  lenis.stop();
   return new Promise((resolve) => {
-    if (reduceMotion) { loader.remove(); resolve(); return; }
+    if (reduceMotion) {
+      loader.remove();
+      document.body.classList.remove('is-loading');
+      resolve();
+      return;
+    }
     const num = $('.loader__num', loader);
     const sweep = $('.loader__sweep', loader);
     const tl = gsap.timeline({ onComplete: resolve });
@@ -674,7 +720,7 @@ function hideLoader() {
       clipPath: 'inset(0% 0% 100% 0%)', duration: 0.9, ease: 'expo.inOut',
       onComplete: () => { loader.remove(); resolve(); },
     });
-    gsap.delayedCall(0.55, () => { document.body.classList.remove('is-loading'); lenis.start(); playIntro(); });
+    gsap.delayedCall(0.55, () => { document.body.classList.remove('is-loading'); playIntro(); });
   });
 }
 

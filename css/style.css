@@ -22,8 +22,6 @@ body, body.is-dark {
 
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 html { -webkit-text-size-adjust: 100%; }
-html.lenis, html.lenis body { height: auto; }
-.lenis.lenis-smooth { scroll-behavior: auto !important; }
 body {
   background: var(--bg);
   color: var(--fg);
@@ -95,9 +93,7 @@ html.no-3d[data-look="storm"] body.is-scrolled::after { opacity: .2; }
 }
 .nav.is-scrolled {
   padding-top: 14px; padding-bottom: 14px;
-  background: color-mix(in srgb, var(--bg) 85%, transparent);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  background: color-mix(in srgb, var(--bg) 94%, transparent);
 }
 .nav.is-hidden { transform: translateY(-110%); }
 .nav__logo { font-weight: 800; font-size: 18px; letter-spacing: -.03em; }
@@ -397,6 +393,7 @@ main > .hero ~ section::before {
   background:
     radial-gradient(circle, rgba(236,235,230,.24) .65px, transparent 1.15px) 0 0 / 6px 6px,
     radial-gradient(ellipse 42% 65% at var(--edge, 100%) 48%, rgba(198,255,26,.055), transparent);
+  contain: paint;
   --falloff:
     radial-gradient(ellipse 58% 63% at var(--edge, 100%) 48%, #000, transparent 80%),
     radial-gradient(ellipse 38% 46% at var(--opposite, 0%) 63%, rgba(0,0,0,.56), transparent 80%);
