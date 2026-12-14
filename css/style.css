@@ -249,31 +249,82 @@ main > section { position: relative; padding-left: var(--pad); padding-right: va
 .services__list {
   list-style: none; position: relative; z-index: 3;
   margin-top: 64px; max-width: 900px;
-  display: grid; grid-template-columns: 1fr 1fr;
-  border-top: 1px solid var(--line); border-left: 1px solid var(--line);
+  display: grid; grid-template-columns: 1fr 1fr; gap: 14px;
 }
+/* карточка: тёмное стекло без размытия (дёшево), цветное свечение из угла, светлая кромка сверху */
 .services__list li {
+  --mx: 80%; --my: 90%; --hot: 0;
   position: relative; overflow: hidden; isolation: isolate;
-  display: flex; align-items: flex-end;
-  min-height: clamp(150px, calc(24 * var(--vh)), 260px);
-  padding: clamp(18px, 2.2vw, 32px);
-  border-right: 1px solid var(--line); border-bottom: 1px solid var(--line);
-  transition: color .3s;
+  display: flex; flex-direction: column; justify-content: space-between;
+  min-height: clamp(170px, calc(27 * var(--vh)), 280px);
+  padding: clamp(20px, 2.4vw, 34px);
+  border-radius: 22px;
+  background: linear-gradient(160deg, rgba(255,255,255,.07), rgba(255,255,255,.015) 60%), rgba(12,12,12,.55);
+  box-shadow:
+    inset 0 0 0 1px rgba(255,255,255,.09),
+    inset 0 1px 0 rgba(255,255,255,.16);
+  transition: transform .6s var(--ease), box-shadow .5s ease;
 }
-/* наведение — заливка акцентом снизу, как у работ */
+/* постоянное свечение цвета карточки из нижнего правого угла */
 .services__list li::before {
-  content: ""; position: absolute; inset: 0; z-index: -1;
-  background: var(--red);
-  transform: scaleY(0); transform-origin: bottom;
-  transition: transform .55s var(--ease);
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: radial-gradient(90% 80% at 100% 100%, color-mix(in srgb, var(--c) 26%, transparent), transparent 70%);
+  transition: opacity .5s ease;
+  opacity: .75;
 }
-.services__list li:hover { color: var(--on-red); }
-.services__list li:hover::before { transform: scaleY(1); }
+/* пятно света за курсором (только на компьютере) */
+.services__list li::after {
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: radial-gradient(260px circle at var(--mx) var(--my), color-mix(in srgb, var(--c) 30%, transparent), transparent 70%);
+  opacity: 0;
+  transition: opacity .4s ease;
+}
 .services__list b {
-  font-weight: 700; font-size: clamp(20px, 2.6vw, 40px); line-height: 1.05; letter-spacing: -.035em;
-  transition: transform .55s var(--ease);
+  font-weight: 700; font-size: clamp(22px, 2.35vw, 38px); line-height: 1.04; letter-spacing: -.035em;
+  transition: transform .6s var(--ease);
 }
-.services__list li:hover b { transform: translateX(8px); }
+/* иконки: тонкая линия цвета карточки */
+.svc-ico {
+  width: clamp(38px, 3.6vw, 54px); height: auto;
+  fill: none; stroke: var(--c); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round;
+  overflow: visible;
+}
+.svc-ico--motion circle { fill: var(--c); stroke: none; }
+.svc-ico--color circle { fill: color-mix(in srgb, var(--c) 14%, transparent); mix-blend-mode: screen; }
+.svc-ico__head { stroke: #fff; stroke-width: 1.6; }
+.svc-ico--sound line { transform-box: fill-box; transform-origin: center; }
+.svc-ico__spin { transform-origin: 24px 24px; }
+.svc-ico__curve { stroke-dasharray: 70; stroke-dashoffset: 0; }
+
+@media (hover: hover) {
+  .services__list li:hover {
+    transform: translateY(-4px);
+    box-shadow:
+      inset 0 0 0 1px color-mix(in srgb, var(--c) 55%, transparent),
+      inset 0 1px 0 rgba(255,255,255,.22),
+      0 20px 60px -20px color-mix(in srgb, var(--c) 45%, transparent);
+  }
+  .services__list li:hover::before { opacity: 1; }
+  .services__list li:hover::after { opacity: 1; }
+  .services__list li:hover b { transform: translateX(6px); }
+  /* иконки оживают только при наведении — в покое ничего не анимируется */
+  .services__list li:hover .svc-ico__head { animation: ico-scrub 1.6s ease-in-out infinite alternate; }
+  .services__list li:hover .svc-ico__curve { animation: ico-draw 1.4s var(--ease) both; }
+  .services__list li:hover .svc-ico__dot { animation: ico-bob 1.2s ease-in-out infinite alternate; }
+  .services__list li:hover .svc-ico__spin { animation: ico-spin 4s linear infinite; }
+  .services__list li:hover .svc-ico--sound line { animation: ico-wave .7s ease-in-out infinite alternate; }
+  .services__list li:hover .svc-ico--sound line:nth-child(2) { animation-delay: -.15s; }
+  .services__list li:hover .svc-ico--sound line:nth-child(3) { animation-delay: -.3s; }
+  .services__list li:hover .svc-ico--sound line:nth-child(4) { animation-delay: -.45s; }
+  .services__list li:hover .svc-ico--sound line:nth-child(5) { animation-delay: -.6s; }
+  .services__list li:hover .svc-ico--sound line:nth-child(6) { animation-delay: -.75s; }
+}
+@keyframes ico-scrub { to { transform: translateX(26px); } }
+@keyframes ico-draw { from { stroke-dashoffset: 70; } to { stroke-dashoffset: 0; } }
+@keyframes ico-bob { to { transform: translateY(5px); } }
+@keyframes ico-spin { to { transform: rotate(360deg); } }
+@keyframes ico-wave { to { transform: scaleY(.35); } }
+@media (prefers-reduced-motion: reduce) { .services__list li * { animation: none !important; } }
 
 /* ---------- CONTACT ---------- */
 .contact { min-height: calc(100 * var(--vh)); padding-top: calc(18 * var(--vh)); display: flex; flex-direction: column; }
@@ -343,9 +394,6 @@ html.no-3d { scroll-behavior: smooth; }
   .works__list a:hover .w-title { transform: none; }
   .works__list a:hover .w-type, .works__list a:hover .w-year { color: var(--dim); }
   .contact__links a:hover { background: none; color: inherit; border-color: var(--line); }
-  .services__list li:hover { color: inherit; }
-  .services__list li:hover::before { transform: scaleY(0); }
-  .services__list li:hover b { transform: none; }
   .contact__mail:hover, .footer a:hover { color: inherit; }
   .reel__play:hover { transform: none; }
 }
@@ -375,7 +423,8 @@ html.no-3d { scroll-behavior: smooth; }
   .hero__title { margin: calc(4 * var(--vh)) 0 calc(12 * var(--vh)); }
   .reel__frame { width: 100%; }
   .about__facts { grid-template-columns: 1fr; gap: 20px; }
-  .services__list li { min-height: 120px; padding: 14px; }
+  .services__list { gap: 10px; }
+  .services__list li { min-height: 150px; padding: 16px; border-radius: 18px; }
   .services__list b { font-size: clamp(13px, 3.8vw, 22px); overflow-wrap: anywhere; }
   .footer { flex-direction: column; gap: 8px; }
   .preview { display: none; }

@@ -620,6 +620,15 @@ function setupPreview() {
   });
 }
 
+// услуги: пятно света на карточке следует за курсором
+if (finePointer) $$('.services__list li').forEach((li) => {
+  li.addEventListener('pointermove', (e) => {
+    const r = li.getBoundingClientRect();
+    li.style.setProperty('--mx', `${e.clientX - r.left}px`);
+    li.style.setProperty('--my', `${e.clientY - r.top}px`);
+  });
+});
+
 /* =========================================================
    Шоурил
    ========================================================= */
