@@ -28,7 +28,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500&family=Montserrat:ital,wght@0,400;0,500;0,600;0,700;0,800;1,500&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css?v=2026121500101">
+  <link rel="stylesheet" href="css/style.css?v=2026121500201">
   <!-- three.js r162 — последняя версия с поддержкой WebGL1 (нужно для слабых/виртуальных видеокарт) -->
   <script type="importmap">
     {
@@ -110,11 +110,11 @@
 
     <section class="services" id="services">
       <h2 class="title">Что я <span>делаю</span></h2>
-      <ul class="services__list">
-        <li><b>Монтаж</b><p>Структура, ритм и история — от черновой сборки до финала.</p></li>
-        <li><b>Моушн-дизайн</b><p>Анимация, титры и переходы в After Effects.</p></li>
-        <li><b>Цветокоррекция</b><p>Грейдинг в DaVinci Resolve и единый стиль серии.</p></li>
-        <li><b>Звук</b><p>Саунд-дизайн, чистка голоса и сведение.</p></li>
+      <ul class="services__list"><!-- сетка 2×2, только названия -->
+        <li><b>Монтаж</b></li>
+        <li><b>Моушн-дизайн</b></li>
+        <li><b>Цветокоррекция</b></li>
+        <li><b>Звук</b></li>
       </ul>
     </section>
 
@@ -145,7 +145,7 @@
        Компьютер — GSAP + ScrollTrigger + Lenis (локально в /vendor) и js/main.js с 3D-камерой. -->
   <script>
     (function () {
-      var V = '2026121500101';
+      var V = '2026121500201';
       function load(src, isModule) {
         return new Promise(function (resolve, reject) {
           var s = document.createElement('script');

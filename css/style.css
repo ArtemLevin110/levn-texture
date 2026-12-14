@@ -249,14 +249,31 @@ main > section { position: relative; padding-left: var(--pad); padding-right: va
 .services__list {
   list-style: none; position: relative; z-index: 3;
   margin-top: 64px; max-width: 900px;
-  border-top: 1px solid var(--line);
+  display: grid; grid-template-columns: 1fr 1fr;
+  border-top: 1px solid var(--line); border-left: 1px solid var(--line);
 }
 .services__list li {
-  display: grid; grid-template-columns: 1fr 1fr; gap: 32px; align-items: baseline;
-  padding: 30px 0; border-bottom: 1px solid var(--line);
+  position: relative; overflow: hidden; isolation: isolate;
+  display: flex; align-items: flex-end;
+  min-height: clamp(150px, calc(24 * var(--vh)), 260px);
+  padding: clamp(18px, 2.2vw, 32px);
+  border-right: 1px solid var(--line); border-bottom: 1px solid var(--line);
+  transition: color .3s;
 }
-.services__list b { font-weight: 700; font-size: clamp(22px, 2.2vw, 34px); letter-spacing: -.03em; }
-.services__list p { font-size: 16px; color: var(--dim); }
+/* наведение — заливка акцентом снизу, как у работ */
+.services__list li::before {
+  content: ""; position: absolute; inset: 0; z-index: -1;
+  background: var(--red);
+  transform: scaleY(0); transform-origin: bottom;
+  transition: transform .55s var(--ease);
+}
+.services__list li:hover { color: var(--on-red); }
+.services__list li:hover::before { transform: scaleY(1); }
+.services__list b {
+  font-weight: 700; font-size: clamp(20px, 2.6vw, 40px); line-height: 1.05; letter-spacing: -.035em;
+  transition: transform .55s var(--ease);
+}
+.services__list li:hover b { transform: translateX(8px); }
 
 /* ---------- CONTACT ---------- */
 .contact { min-height: calc(100 * var(--vh)); padding-top: calc(18 * var(--vh)); display: flex; flex-direction: column; }
@@ -326,6 +343,9 @@ html.no-3d { scroll-behavior: smooth; }
   .works__list a:hover .w-title { transform: none; }
   .works__list a:hover .w-type, .works__list a:hover .w-year { color: var(--dim); }
   .contact__links a:hover { background: none; color: inherit; border-color: var(--line); }
+  .services__list li:hover { color: inherit; }
+  .services__list li:hover::before { transform: scaleY(0); }
+  .services__list li:hover b { transform: none; }
   .contact__mail:hover, .footer a:hover { color: inherit; }
   .reel__play:hover { transform: none; }
 }
@@ -355,7 +375,8 @@ html.no-3d { scroll-behavior: smooth; }
   .hero__title { margin: calc(4 * var(--vh)) 0 calc(12 * var(--vh)); }
   .reel__frame { width: 100%; }
   .about__facts { grid-template-columns: 1fr; gap: 20px; }
-  .services__list li { grid-template-columns: 1fr; gap: 6px; }
+  .services__list li { min-height: 120px; padding: 14px; }
+  .services__list b { font-size: clamp(13px, 3.8vw, 22px); overflow-wrap: anywhere; }
   .footer { flex-direction: column; gap: 8px; }
   .preview { display: none; }
 }
