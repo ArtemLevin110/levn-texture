@@ -10,6 +10,9 @@
   <script>
     (function () {
       var root = document.documentElement;
+      // вариант оформления для просмотра: ?look=noir | pearl | vortex | mist | storm
+      var look = /[?&]look=(\w+)/.exec(location.search);
+      if (look) root.setAttribute('data-look', look[1]);
       if (!matchMedia('(max-width: 900px), (pointer: coarse)').matches) return;
       root.classList.add('no-3d');
       // фиксируем высоту экрана в px: пересчёт только при смене ширины (поворот), а не когда
@@ -28,7 +31,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500&family=Montserrat:ital,wght@0,400;0,500;0,600;0,700;0,800;1,500&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css?v=2026121402521">
+  <link rel="stylesheet" href="css/style.css?v=2026121420001">
   <!-- three.js r162 — последняя версия с поддержкой WebGL1 (нужно для слабых/виртуальных видеокарт) -->
   <script type="importmap">
     {
@@ -145,7 +148,7 @@
        Компьютер — GSAP + ScrollTrigger + Lenis (локально в /vendor) и js/main.js с 3D-камерой. -->
   <script>
     (function () {
-      var V = '2026121402521';
+      var V = '2026121420001';
       function load(src, isModule) {
         return new Promise(function (resolve, reject) {
           var s = document.createElement('script');
@@ -155,6 +158,21 @@
           s.onerror = reject;
           document.body.appendChild(s);
         });
+      }
+      // переключатель вариантов (только в режиме просмотра ?look=…)
+      var cur = document.documentElement.getAttribute('data-look');
+      if (cur) {
+        var bar = document.createElement('nav');
+        bar.className = 'looks';
+        [['noir', 'Чёрный шёлк'], ['pearl', 'Жемчуг'], ['vortex', 'Воронка'], ['mist', 'Туман'], ['storm', 'Шторм'], ['classic', 'Как сейчас']]
+          .forEach(function (l) {
+            var a = document.createElement('a');
+            a.href = '?look=' + l[0];
+            a.textContent = l[1];
+            if (l[0] === cur) a.className = 'is-on';
+            bar.appendChild(a);
+          });
+        document.body.appendChild(bar);
       }
       if (document.documentElement.classList.contains('no-3d')) {
         load('js/mobile.js?v=' + V);

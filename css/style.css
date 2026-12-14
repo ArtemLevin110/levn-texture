@@ -13,7 +13,7 @@
   --vh: 1vh;
 }
 /* цвета объявлены на body, чтобы пересчитываться при смене темы */
-body { --bg: var(--paper); --fg: var(--ink); }
+body { --bg: var(--paper); --fg: var(--ink); --on-red: #fff; }
 body.is-dark { --bg: #0b0b0b; --fg: var(--paper); }
 body, body.is-dark {
   --dim: color-mix(in srgb, var(--fg) 55%, transparent);
@@ -39,7 +39,7 @@ body {
 body.is-loading { overflow: hidden; }
 a { color: inherit; text-decoration: none; }
 button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
-::selection { background: var(--red); color: #fff; }
+::selection { background: var(--red); color: var(--on-red); }
 
 /* ---------- 3D-слой, прогресс ---------- */
 .gl {
@@ -50,6 +50,45 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 }
 .progress { position: fixed; top: 0; left: 0; right: 0; height: 2px; z-index: 60; pointer-events: none; }
 .progress i { display: block; height: 100%; background: var(--red); transform-origin: left; transform: scaleX(0); }
+
+/* ---------- варианты оформления (?look=…): живой фон js/bg.js, тема и акцент ---------- */
+.bg {
+  position: fixed; inset: 0;
+  width: 100vw; height: calc(100 * var(--vh));
+  z-index: -1; /* над фоном страницы, под всем контентом */
+  pointer-events: none;
+}
+html[data-look="noir"] body   { --red: #e3120b; }
+html[data-look="pearl"] body  { --red: #2b3dff; }
+html[data-look="vortex"] body { --red: #c6ff1a; --on-red: #0b0b0b; }
+html[data-look="mist"] body   { --red: #ff5a1f; --paper: #f4f3ef; }
+html[data-look="storm"] body  { --red: #8fd3ff; --on-red: #0b0b0b; }
+/* тёмные варианты тёмные целиком */
+html:is([data-look="noir"], [data-look="vortex"], [data-look="storm"]) :is(body, body.is-dark) { --bg: #0a0a0a; --fg: #ecebe6; }
+/* телефоны: вместо шейдера — неподвижный кадр того же фона */
+html.no-3d[data-look] body::before {
+  content: ""; position: fixed; inset: 0; z-index: -1;
+  background: center / cover no-repeat;
+  transition: opacity .4s ease;
+}
+html.no-3d[data-look] body.is-dark::before { opacity: 0; }
+html.no-3d:is([data-look="noir"], [data-look="vortex"], [data-look="storm"]) body.is-dark::before { opacity: 1; }
+html.no-3d[data-look="noir"] body::before   { background-image: url(../img/bg-noir.jpg); }
+html.no-3d[data-look="pearl"] body::before  { background-image: url(../img/bg-pearl.jpg); }
+html.no-3d[data-look="vortex"] body::before { background-image: url(../img/bg-vortex.jpg); }
+html.no-3d[data-look="mist"] body::before   { background-image: url(../img/bg-mist.jpg); }
+html.no-3d[data-look="storm"] body::before  { background-image: url(../img/bg-storm.jpg); }
+/* переключатель вариантов — только в режиме просмотра, перед публикацией уберём */
+.looks {
+  position: fixed; left: 50%; bottom: 18px; z-index: 90;
+  transform: translateX(-50%);
+  display: flex; gap: 4px; padding: 5px;
+  background: rgba(20,20,20,.82); border-radius: 999px;
+  font-size: 13px; font-weight: 500; color: #ecebe6;
+  white-space: nowrap; max-width: calc(100vw - 20px); overflow-x: auto;
+}
+.looks a { padding: 7px 14px; border-radius: 999px; }
+.looks a.is-on { background: var(--red); color: var(--on-red); }
 
 /* ---------- лоадер ---------- */
 .loader {
@@ -100,7 +139,7 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
   border-radius: 999px;
   transition: background .3s, color .3s;
 }
-.nav__cta:hover { background: var(--red); color: #fff; }
+.nav__cta:hover { background: var(--red); color: var(--on-red); }
 
 /* ---------- общие ---------- */
 main > section { position: relative; padding-left: var(--pad); padding-right: var(--pad); }
@@ -159,7 +198,7 @@ main > section { position: relative; padding-left: var(--pad); padding-right: va
 .reel__screen video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .reel__play {
   width: 104px; height: 104px; border-radius: 50%;
-  background: var(--red); color: #fff; font-size: 26px;
+  background: var(--red); color: var(--on-red); font-size: 26px;
   padding-left: 6px;
   transition: transform .6s var(--ease);
 }
@@ -204,7 +243,7 @@ main > section { position: relative; padding-left: var(--pad); padding-right: va
   transition: transform .55s var(--ease);
 }
 .works__list a:hover::before { transform: scaleY(1); }
-.works__list a:hover { color: #fff; }
+.works__list a:hover { color: var(--on-red); }
 .w-title {
   font-weight: 700;
   font-size: clamp(26px, 3vw, 48px);
@@ -214,7 +253,7 @@ main > section { position: relative; padding-left: var(--pad); padding-right: va
 .works__list a:hover .w-title { transform: translateX(12px); }
 .w-type, .w-year { font-size: 15px; color: var(--dim); transition: color .3s; }
 .w-year { justify-self: end; }
-.works__list a:hover .w-type, .works__list a:hover .w-year { color: #fff; }
+.works__list a:hover .w-type, .works__list a:hover .w-year { color: var(--on-red); }
 
 .preview {
   position: fixed; left: 0; top: 0; z-index: 30;

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { createBackground, currentLook } from './bg.js';
 
 const { gsap, ScrollTrigger, Lenis } = window;
 gsap.registerPlugin(ScrollTrigger);
@@ -50,6 +51,16 @@ const MODEL_SIZE = 3.6; // размер модели по самой длинн�
 // Телефон/планшет (узкий экран или сенсор) — класс ставится в <head> index.html.
 // На них: без 3D, без плавного скролла Lenis (родной скролл iOS/Android плавнее и не лагает в Telegram).
 const NO_3D = document.documentElement.classList.contains('no-3d');
+
+// Вариант оформления (?look=…): живой фон, базовая тема и акцент. Без параметра — классический сайт.
+const LOOK = NO_3D ? null : currentLook();
+const BASE_DARK = !!(LOOK && LOOK.dark);
+let bg = null;
+if (LOOK) {
+  try { bg = createBackground(LOOK); } catch (err) { console.warn('Фон отключён:', err); }
+}
+// тёмный ли сейчас фон (тёмные варианты тёмные целиком, у светлых тёмный блок работ)
+const isDarkNow = () => BASE_DARK || document.body.classList.contains('is-dark');
 
 /* =========================================================
    Скролл: Lenis на компьютере, родной — на телефонах
@@ -118,7 +129,7 @@ view.position.set(0, 0, 14);
 
 const key = new THREE.DirectionalLight(0xffffff, 2.0);
 key.position.set(5, 7, 9);
-const rim = new THREE.DirectionalLight(0xff3a24, 2.5);
+const rim = new THREE.DirectionalLight(LOOK ? LOOK.accent : 0xff3a24, 2.5);
 rim.position.set(-7, 2, -6);
 scene.add(key, rim);
 
@@ -417,7 +428,7 @@ function resize() {
 const intro = { v: reduceMotion ? 1 : 0 };
 const cur = { x: 0, y: 0, rx: 0, ry: 0, rz: 0, s: 1 };
 let firstFrame = true;
-let darkMix = 0;
+let darkMix = BASE_DARK ? 1 : 0;
 
 // затухающая пружина: x тянется к цели, v — скорость; k — жёсткость, d — демпфирование
 const wob = { rx: { x: 0, v: 0 }, rz: { x: 0, v: 0 }, y: { x: 0, v: 0 } };
@@ -484,15 +495,35 @@ function renderFrame(time, dtMs) {
   );
 
   // на тёмном фоне — сильнее контровой свет и отражения
-  const wantDark = document.body.classList.contains('is-dark') ? 1 : 0;
-  darkMix += (wantDark - darkMix) * 0.05;
+  const wantDark = isDarkNow() ? 1 : 0;
+  darkMix += (wantDark - darkMix) * (1 - Math.exp(-dt * 3));
   rim.intensity = 1.2 + darkMix * 4;
   key.intensity = 2.0 + darkMix * 0.8;
   setEnvIntensity(1 + darkMix * 0.3);
 
   updateScreen(dt, time);
   renderer.render(scene, view);
+
+  if (bg) {
+    pulse += ((pulseOn ? 1 : 0) - pulse) * (1 - Math.exp(-dt * 5));
+    bg.update({
+      time, dt,
+      scroll: scrollY / innerHeight,
+      vel: push,
+      dark: darkMix,
+      pulse,
+      calm: smooth(THREE.MathUtils.clamp((scrollY / innerHeight - 0.35) / 0.6, 0, 1)),
+      mouse: { x: mouse.sx, y: mouse.sy },
+      focus: { x: rig.position.x / halfW, y: rig.position.y / halfH },
+    });
+  }
 }
+// вспышка акцента на фоне при наведении на работу
+let pulse = 0, pulseOn = false;
+$$('.works__list a').forEach((a) => {
+  a.addEventListener('mouseenter', () => (pulseOn = true));
+  a.addEventListener('mouseleave', () => (pulseOn = false));
+});
 
 /* =========================================================
    Прогресс скролла, шапка
