@@ -37,7 +37,7 @@
   }
 
   // появление блоков — один раз, CSS-переходом (opacity/transform на видеокарте)
-  var targets = $$('.title, .contact__title, .reel__frame, .about__text, .about__facts > div, .works__list li, .contact__mail, .contact__links li');
+  var targets = $$('.title, .contact__title, .reel__frame, .about__text, .about__facts > div, .works__list li, .services__list li, .contact__mail, .contact__links li');
   targets.forEach(function (el) { el.classList.add('m-reveal'); });
   var revealer = new IntersectionObserver(function (entries) {
     entries.forEach(function (e) {
@@ -47,47 +47,6 @@
     });
   }, { rootMargin: '0px 0px -8% 0px' });
   targets.forEach(function (el) { revealer.observe(el); });
-
-  // услуги: слайд закреплён и затемнён, колесо карточек поворачивается, когда шаг прокрутки пересекает
-  // середину экрана; последний шаг — плавный уход слайда
-  var sec = $('#services');
-  var stage = $('.services__stage');
-  var dim = $('.services__dim');
-  var cards = $$('.svc');
-  var lights = $$('.services__lights i');
-  var M = cards.length;
-  var N = $$('.svc:not(.is-deco)').length;
-  var STEP = 360 / M;
-  function placeBlade(card, d, isService) {
-    var ad = Math.abs(d), sg = d > 0 ? 1 : d < 0 ? -1 : 0;
-    card.style.setProperty('--a', d * STEP);
-    card.style.setProperty('--ry', sg * Math.max(28, Math.min(ad, 1) * 62 - Math.max(ad - 1, 0) * 8));
-    card.style.setProperty('--glow', isService ? Math.max(0, 1 - ad) : 0);
-    card.style.zIndex = 100 - Math.round(ad * 4);
-  }
-  var inView = false, step = 0;
-  function render() {
-    var c = Math.min(step, N - 1);
-    cards.forEach(function (card, i) {
-      var d = (((i - c) % M) + M) % M;
-      if (d > M / 2) d -= M;
-      placeBlade(card, d, i < N);
-    });
-    lights.forEach(function (l, i) { l.style.opacity = i === c ? 1 : 0; });
-    var exit = step >= N;
-    if (stage) stage.classList.toggle('is-exit', exit);
-    if (dim) dim.style.opacity = inView && !exit ? 1 : 0;
-  }
-  render();
-  if (sec) new IntersectionObserver(function (entries) {
-    inView = entries[0].isIntersecting;
-    render();
-  }, { rootMargin: '-30% 0px -30% 0px' }).observe(sec);
-  $$('.services__steps i').forEach(function (el, k) {
-    new IntersectionObserver(function (entries) {
-      if (entries[0].isIntersecting) { step = k; render(); }
-    }, { rootMargin: '-50% 0px -50% 0px' }).observe(el);
-  });
 
   // заглушки ссылок работ не прыгают наверх
   $$('.works__list a[href="#"], .contact__links a[href="#"]').forEach(function (a) {
