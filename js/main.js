@@ -582,7 +582,7 @@ function setupScrollAnimations() {
         scrollTrigger: { trigger: '.reel__frame', start: 'top 92%', end: 'top 35%', scrub: true } });
   }
 
-  [['.works__list li', '.works__list'], ['.services__list li', '.services__list'], ['.about__facts > div', '.about__facts']].forEach(([items, trigger]) => {
+  [['.works__list li', '.works__list'], ['.about__facts > div', '.about__facts']].forEach(([items, trigger]) => {
     gsap.from(items, { y: 36, opacity: 0, stagger: 0.07, duration: 1, ease: 'expo.out', scrollTrigger: { trigger, start: 'top 82%' } });
   });
 
@@ -620,14 +620,13 @@ function setupPreview() {
   });
 }
 
-// услуги: пятно света на карточке следует за курсором
-if (finePointer) $$('.services__list li').forEach((li) => {
-  li.addEventListener('pointermove', (e) => {
-    const r = li.getBoundingClientRect();
-    li.style.setProperty('--mx', `${e.clientX - r.left}px`);
-    li.style.setProperty('--my', `${e.clientY - r.top}px`);
-  });
-});
+// услуги: объёмные 3D-плитки (js/tiles.js) — грузим с той же меткой версии, что и main.js
+if (renderer) {
+  const host = $('.svc3d');
+  if (host) import(`./tiles.js${new URL(import.meta.url).search}`)
+    .then((m) => m.createTiles(host, $$('.services__list li').map((li) => li.textContent.trim())))
+    .catch((err) => console.warn('3D-плитки отключены:', err));
+}
 
 /* =========================================================
    Шоурил
