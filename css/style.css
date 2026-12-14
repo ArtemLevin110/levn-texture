@@ -245,76 +245,95 @@ main > section { position: relative; padding-left: var(--pad); padding-right: va
 .preview video { width: 100%; height: 100%; object-fit: cover; display: block; }
 
 /* ---------- SERVICES ---------- */
-/* слайд закреплён (sticky), пока прокрутка листает карточки; последний отрезок — плавный уход слайда (--exit 0→1) */
+/* Слайд закреплён (sticky), пока прокрутка вращает колесо карточек; последний отрезок — плавный уход (--exit 0→1).
+   Затемнение (.services__dim) — поверх живого фона, плавно появляется при подходе к слайду. */
 .services { height: calc(460 * var(--vh)); padding: 0 !important; }
+.services__dim {
+  position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background: radial-gradient(120% 90% at 50% 70%, rgba(4,4,4,.86), rgba(2,2,2,.97));
+  opacity: 0;
+}
 .services__stage {
   --exit: 0;
-  --w: min(calc(37 * var(--vh)), 70vw); /* ширина карточки */
+  --w: min(calc(31 * var(--vh)), 62vw);   /* ширина карточки */
+  --h: calc(var(--w) * 1.5);
+  --R: calc(74 * var(--vh));             /* радиус колеса */
   position: sticky; top: 0; z-index: 3;
   height: calc(100 * var(--vh));
   overflow: hidden;
   display: flex; flex-direction: column; align-items: center;
-  padding: calc(17 * var(--vh)) var(--pad) 0;
+  padding: calc(13 * var(--vh)) var(--pad) 0;
 }
 .services__title {
+  position: relative; z-index: 2;
   text-align: center;
   opacity: calc(1 - var(--exit) * 1.6);
   translate: 0 calc(var(--exit) * -8 * var(--vh));
 }
 .services__steps { position: absolute; left: 0; right: 0; top: calc(50 * var(--vh)); height: calc(360 * var(--vh)); display: flex; flex-direction: column; pointer-events: none; }
 .services__steps i { flex: 1; }
-
-/* 3D-карусель: активная карточка смотрит на зрителя, остальные развёрнуты вбок и уходят вглубь.
-   --x (в ширинах карточки), --ry (градусы), --z (px), --o (прозрачность), --glow — считает JS */
-.services__fan {
-  list-style: none;
-  position: absolute; left: 0; right: 0; top: calc(32 * var(--vh));
-  height: calc(var(--w) * 1.45);
-  perspective: 1300px;
+.services__scene {
+  position: absolute; inset: 0;
   opacity: calc(1 - var(--exit) * 1.25);
-  transform: translateY(calc(var(--exit) * -14 * var(--vh))) scale(calc(1 - var(--exit) * .18));
+  transform: translateY(calc(var(--exit) * 14 * var(--vh))) scale(calc(1 - var(--exit) * .12));
+}
+/* свет от активной карточки на тёмной сцене */
+.services__lights i {
+  position: absolute; left: 50%; top: calc(59 * var(--vh));
+  width: calc(150 * var(--vh)); height: calc(110 * var(--vh));
+  translate: -50% -50%;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--c1) 34%, transparent), color-mix(in srgb, var(--c1) 10%, transparent) 55%, transparent);
+  opacity: 0;
+}
+/* колесо: центр под экраном; карточка = поворот вокруг центра, вынос на радиус, разворот вокруг своей длинной оси.
+   --a (градусы по кругу), --ry (разворот вбок), --glow (0..1) — считает JS */
+.services__wheel {
+  list-style: none;
+  position: absolute; left: 50%; top: calc(133 * var(--vh));
+  width: 0; height: 0;
+  perspective: 1500px;
+  perspective-origin: 0 calc(var(--R) * -1);
 }
 .svc {
-  --x: 0; --ry: 0; --z: 0; --o: 1; --glow: 1;
-  position: absolute; left: 50%; top: 0;
-  width: var(--w); height: 100%;
-  margin-left: calc(var(--w) / -2);
-  transform: translateX(calc(var(--x) * var(--w))) translateZ(calc(var(--z) * 1px)) rotateY(calc(var(--ry) * 1deg));
-  opacity: var(--o);
-  display: flex; flex-direction: column; justify-content: flex-end; gap: 10px;
-  padding: clamp(22px, 2.2vw, 32px);
-  border-radius: 30px;
+  --a: 0; --ry: 0; --glow: 0;
+  position: absolute;
+  left: calc(var(--w) / -2); top: calc(var(--h) / -2);
+  width: var(--w); height: var(--h);
+  transform: rotate(calc(var(--a) * 1deg)) translateY(calc(var(--R) * -1)) rotateY(calc(var(--ry) * 1deg));
+  display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 12px;
+  padding: clamp(18px, 2vw, 28px);
+  text-align: center;
+  border-radius: 24px;
   overflow: hidden;
   color: #fff;
-  /* жидкое стекло: полупрозрачная заливка, размытие того, что позади, световые кромки */
-  background:
-    linear-gradient(155deg, rgba(255,255,255,.16) 0%, rgba(255,255,255,.04) 42%, color-mix(in srgb, var(--c1) 26%, transparent) 100%);
-  backdrop-filter: blur(20px) saturate(1.7);
-  -webkit-backdrop-filter: blur(20px) saturate(1.7);
+  /* тёмное стекло, снизу разгорается цвет карточки; тонкая светлая кромка */
+  background: linear-gradient(180deg, rgba(16,16,16,.94) 0%, color-mix(in srgb, var(--c2) 75%, #0b0b0b) 58%, var(--c1) 125%);
   box-shadow:
-    inset 0 1.5px 1px rgba(255,255,255,.55),
-    inset 0 -1px 1px rgba(255,255,255,.14),
     inset 0 0 0 1px rgba(255,255,255,.16),
-    inset 0 0 50px color-mix(in srgb, var(--c1) 22%, transparent),
-    0 0 70px color-mix(in srgb, var(--c1) 38%, transparent),
-    0 40px 80px rgba(0,0,0,.5);
-  will-change: transform, opacity;
+    inset 0 1.5px 1px rgba(255,255,255,.5),
+    inset 0 0 40px color-mix(in srgb, var(--c1) 18%, transparent),
+    0 0 calc(10px + var(--glow) * 90px) color-mix(in srgb, var(--c1) 45%, transparent);
+  will-change: transform;
 }
-/* блик стекла: верхняя дуга и диагональный отсвет */
+.svc.is-deco {
+  background: linear-gradient(180deg, rgba(14,14,14,.96) 0%, rgba(12,12,12,.94) 50%, color-mix(in srgb, var(--c1) 26%, #0b0b0b) 135%);
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.13), inset 0 1.5px 1px rgba(255,255,255,.32);
+}
+/* блик стекла */
 .svc::before {
   content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
   background:
-    radial-gradient(120% 55% at 50% -8%, rgba(255,255,255,.28), rgba(255,255,255,0) 60%),
-    linear-gradient(115deg, rgba(255,255,255,0) 40%, rgba(255,255,255,.10) 50%, rgba(255,255,255,0) 60%);
+    radial-gradient(120% 50% at 50% -8%, rgba(255,255,255,.2), rgba(255,255,255,0) 60%),
+    linear-gradient(112deg, rgba(255,255,255,0) 38%, rgba(255,255,255,.09) 50%, rgba(255,255,255,0) 62%);
 }
 /* «жидкое» свечение внутри: цветные пятна медленно переливаются */
 .svc__glow {
   position: absolute; inset: -30%; pointer-events: none;
   background:
-    radial-gradient(38% 30% at 30% 78%, var(--c1), transparent 70%),
-    radial-gradient(34% 28% at 72% 62%, color-mix(in srgb, var(--c1) 70%, #fff), transparent 70%),
-    radial-gradient(40% 30% at 55% 95%, var(--c2), transparent 70%);
-  opacity: calc(.25 + var(--glow) * .6);
+    radial-gradient(38% 28% at 30% 82%, var(--c1), transparent 70%),
+    radial-gradient(34% 26% at 72% 70%, color-mix(in srgb, var(--c1) 70%, #fff), transparent 70%),
+    radial-gradient(40% 30% at 55% 100%, var(--c2), transparent 70%);
+  opacity: calc(.2 + var(--glow) * .6);
   animation: svc-flow 9s ease-in-out infinite alternate;
 }
 .svc:nth-child(2) .svc__glow { animation-delay: -3s; }
@@ -325,20 +344,17 @@ main > section { position: relative; padding-left: var(--pad); padding-right: va
   50%  { transform: translate(6%, -5%) rotate(14deg) scale(1.08); }
   100% { transform: translate(-6%, 3%) rotate(-10deg) scale(.96); }
 }
-.svc b { position: relative; font-weight: 700; font-size: calc(var(--w) * .095); line-height: 1.02; letter-spacing: -.035em; text-shadow: 0 2px 24px rgba(0,0,0,.35); }
-.svc p { position: relative; font-size: 15px; font-weight: 500; line-height: 1.4; color: rgba(255,255,255,.85); max-width: 24ch; }
-/* текст неактивных карточек приглушён, чтобы не спорил с активной */
-.svc b, .svc p { opacity: calc(.15 + var(--glow) * .85); }
-.no-3d .svc b, .no-3d .svc p { transition: opacity .6s ease; }
+.svc b { position: relative; font-weight: 700; font-size: calc(var(--w) * .105); line-height: 1.04; letter-spacing: -.035em; text-shadow: 0 2px 24px rgba(0,0,0,.4); }
+.svc p { position: relative; font-size: clamp(13px, calc(var(--w) * .052), 16px); font-weight: 500; line-height: 1.4; color: rgba(255,255,255,.85); max-width: 22ch; }
+/* текст неактивных карточек приглушён */
+.svc b, .svc p { opacity: calc(.1 + var(--glow) * .9); }
 @media (prefers-reduced-motion: reduce) { .svc__glow { animation: none; } }
-/* телефон: без размытия позади (дорого в Telegram на iOS), карточки и уход слайда — CSS-переходами */
-.no-3d .svc {
-  backdrop-filter: none; -webkit-backdrop-filter: none;
-  background: linear-gradient(155deg, rgba(255,255,255,.14) 0%, rgba(20,20,20,.55) 42%, color-mix(in srgb, var(--c1) 30%, rgba(10,10,10,.6)) 100%);
-  transition: transform .9s var(--ease), opacity .7s ease;
-}
-.no-3d .svc__glow { transition: opacity .7s ease; }
-.no-3d .services__fan, .no-3d .services__title { transition: opacity .8s ease, transform .9s var(--ease), translate .9s var(--ease); }
+/* телефон: колесо, затемнение и свет — CSS-переходами по шагам */
+.no-3d .svc { transition: transform 1s var(--ease); }
+.no-3d .svc b, .no-3d .svc p, .no-3d .svc__glow { transition: opacity .6s ease; }
+.no-3d .services__lights i { transition: opacity .8s ease; }
+.no-3d .services__dim { transition: opacity .8s ease; }
+.no-3d .services__scene, .no-3d .services__title { transition: opacity .8s ease, transform .9s var(--ease), translate .9s var(--ease); }
 .no-3d .services__stage.is-exit { --exit: 1; }
 
 /* ---------- CONTACT ---------- */
@@ -440,6 +456,8 @@ html.no-3d { scroll-behavior: smooth; }
   .preview { display: none; }
 }
 @media (max-width: 700px) {
-  .services__stage { padding-top: calc(14 * var(--vh)); }
-  .services__fan { top: calc(32 * var(--vh)); }
+  .services__stage { padding-top: calc(12 * var(--vh)); }
+  /* узкий экран: колесо меньше, чтобы соседние карточки были видны рядом с активной */
+  .services__stage { --R: calc(50 * var(--vh)); }
+  .services__wheel { top: calc(108 * var(--vh)); }
 }

@@ -424,9 +424,10 @@ function sampleAt(y) {
   const t = smooth(THREE.MathUtils.clamp(y / (innerHeight * 0.75), 0, 1));
   KEYS.forEach((k) => (target[k] = HERO[k] + (dock[k] - HERO[k]) * t));
   // въезд на слайд услуг за полэкрана до закрепления и выезд за полэкрана после
-  const H = innerHeight * 0.5;
-  svcCam = isMobile ? 0 : smooth(THREE.MathUtils.clamp((y - (svcTop - H)) / H, 0, 1))
-    * smooth(THREE.MathUtils.clamp((svcEnd + H - y) / H, 0, 1));
+  // камера уезжает заранее, пока слайд ещё подъезжает, и возвращается после ухода слайда
+  const H = innerHeight;
+  svcCam = isMobile ? 0 : smooth(THREE.MathUtils.clamp((y - (svcTop - 1.1 * H)) / (0.6 * H), 0, 1))
+    * smooth(THREE.MathUtils.clamp((svcEnd + 0.5 * H - y) / (0.5 * H), 0, 1));
   if (svcCam > 0) KEYS.forEach((k) => (target[k] += (SERVICES[k] - target[k]) * svcCam));
   return target;
 }
@@ -612,39 +613,50 @@ function setupScrollAnimations() {
    Услуги: веер карточек. Слайд закреплён (CSS sticky), прокрутка поворачивает веер;
    у каждой карточки — пауза, чтобы она успела постоять в центре.
    ========================================================= */
-// 3D-положение карточки по её сдвигу d от активной (d дробный во время прокрутки)
-function placeCard(card, d) {
+// Колесо карточек: STEP градусов между соседними; d — сдвиг карточки от верхней (активной) позиции.
+const WHEEL_STEP = 360 / 20; // 4 услуги + 16 декоративных карточек
+function placeBlade(card, d, isService) {
   const ad = Math.abs(d), sg = Math.sign(d);
-  const x = sg * (Math.min(ad, 1) * 0.78 + Math.max(ad - 1, 0) * 0.34); // в ширинах карточки
-  card.style.setProperty('--x', x.toFixed(4));
-  card.style.setProperty('--ry', (-THREE.MathUtils.clamp(d, -1, 1) * 48).toFixed(2));
-  card.style.setProperty('--z', (-Math.min(ad, 2.5) * 190).toFixed(1));
-  card.style.setProperty('--o', Math.max(0, 1 - Math.max(ad - 0.6, 0) * 0.45).toFixed(3));
-  card.style.setProperty('--glow', Math.max(0, 1 - ad).toFixed(3));
-  card.style.zIndex = String(10 - Math.round(ad));
+  card.style.setProperty('--a', (d * WHEEL_STEP).toFixed(3));
+  // соседние почти ребром к зрителю, дальние чуть раскрываются — как веер в примере
+  card.style.setProperty('--ry', (sg * Math.max(28, Math.min(ad, 1) * 62 - Math.max(ad - 1, 0) * 8)).toFixed(2));
+  card.style.setProperty('--glow', isService ? Math.max(0, 1 - ad).toFixed(3) : '0');
+  card.style.zIndex = String(100 - Math.round(ad * 4));
 }
 function setupServices() {
   const sec = $('#services');
   const stage = $('.services__stage', sec);
+  const dim = $('.services__dim', sec);
   const cards = $$('.svc', sec);
-  const N = cards.length;
+  const lights = $$('.services__lights i', sec);
+  const M = cards.length;                       // всего карточек в круге
+  const N = cards.filter((c) => !c.classList.contains('is-deco')).length; // услуг
   const CARDS_PART = 0.8; // доля закреплённой прокрутки на карточки; остальное — уход слайда
-  let last = -1, lastExit = -1;
+  let last = -1, lastExit = -1, lastDim = -1;
   gsap.ticker.add(() => {
     const r = sec.getBoundingClientRect();
+    const span = sec.offsetHeight - innerHeight;
+    // затемнение: появляется, пока слайд подъезжает, и уходит вместе со слайдом
+    const enter = smooth(THREE.MathUtils.clamp(1 - r.top / (innerHeight * 0.7), 0, 1));
+    const t = THREE.MathUtils.clamp(-r.top / span, 0, 1);
+    const e = smooth(THREE.MathUtils.clamp((t - CARDS_PART) / (1 - CARDS_PART), 0, 1));
+    const dv = r.bottom < 0 ? 0 : enter * (1 - e);
+    if (Math.abs(dv - lastDim) > 0.001) { lastDim = dv; dim.style.opacity = dv.toFixed(3); }
     if (r.bottom < -50 || r.top > innerHeight + 50) return;
-    const t = THREE.MathUtils.clamp(-r.top / (sec.offsetHeight - innerHeight), 0, 1);
-    // карточки: запас в начале и в конце + «залипание» на каждой
+    // колесо: запас в начале и в конце + «залипание» на каждой услуге
     const tc = Math.min(t / CARDS_PART, 1);
     const x = THREE.MathUtils.clamp(tc * (N - 1 + 0.7) - 0.35, 0, N - 1);
     const k = Math.floor(x);
     const p = Math.min(N - 1, k + smooth(x - k));
     if (Math.abs(p - last) > 0.0005) {
       last = p;
-      cards.forEach((c, i) => placeCard(c, i - p));
+      cards.forEach((c, i) => {
+        let d = (((i - p) % M) + M) % M;
+        if (d > M / 2) d -= M;
+        placeBlade(c, d, i < N);
+      });
+      lights.forEach((l, i) => (l.style.opacity = Math.max(0, 1 - Math.abs(i - p)).toFixed(3)));
     }
-    // уход слайда: заголовок и веер поднимаются, уменьшаются и гаснут — к откреплению сцена пустая
-    const e = smooth(THREE.MathUtils.clamp((t - CARDS_PART) / (1 - CARDS_PART), 0, 1));
     if (Math.abs(e - lastExit) > 0.0005) {
       lastExit = e;
       stage.style.setProperty('--exit', e.toFixed(4));
