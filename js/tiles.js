@@ -2,7 +2,7 @@
    Услуги: объёмные 3D-плитки (как в референсе) — тёмный «металл с блёстками»,
    иконка и название выдавлены внутрь. Плитки висят группой и сами слегка покачиваются.
    Гравировка светится белым; при наведении плитка выравнивается к зрителю,
-   гравировка и контур загораются лаймом. Рисуются только пока раздел на экране.
+   гравировка загорается лаймом. Рисуются только пока раздел на экране.
    ========================================================= */
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
@@ -11,7 +11,7 @@ const TEX = 512;       // разрешение лицевой текстуры �
 const SIZE = 1.6;      // сторона плитки (единицы сцены)
 const DEPTH = 0.32;    // толщина
 const WHITE = new THREE.Color(0xffffff); // гравировка светится белым всегда…
-const LIME = new THREE.Color(0xc6ff1a);  // …и лаймом при наведении (вместе с контуром плитки)
+const LIME = new THREE.Color(0xc6ff1a);  // …и лаймом при наведении
 // раскладка группой: x, y, наклоны (rx, ry, rz) — как россыпь в референсе
 const LAYOUT = [
   { x: -1.12, y: 1.02, rx: 0.30, ry: 0.34, rz: 0.10 },
@@ -24,22 +24,22 @@ const LAYOUT = [
 const ICONS = {
   'Монтаж'(c) {
     const r = (x, y, w, h) => { c.beginPath(); c.roundRect(x, y, w, h, 10); c.fill(); };
-    r(118, 108, 110, 40); r(244, 108, 150, 40);
-    r(118, 164, 170, 40); r(304, 164, 90, 40);
-    r(118, 220, 80, 40); r(214, 220, 180, 40);
-    c.fillRect(196, 88, 10, 192);
+    r(118, 113, 110, 30); r(244, 113, 150, 30);
+    r(118, 169, 170, 30); r(304, 169, 90, 30);
+    r(118, 225, 80, 30); r(214, 225, 180, 30);
+    c.fillRect(197, 90, 7, 188);
   },
   'Моушн-дизайн'(c) {
-    c.lineWidth = 16; c.lineCap = 'round';
+    c.lineWidth = 11; c.lineCap = 'round';
     c.beginPath(); c.moveTo(120, 262); c.bezierCurveTo(200, 262, 190, 96, 262, 96); c.bezierCurveTo(330, 96, 330, 210, 392, 210); c.stroke();
-    [[120, 262, 16], [392, 210, 16], [262, 96, 24]].forEach(([x, y, rr]) => { c.beginPath(); c.arc(x, y, rr, 0, 7); c.fill(); });
+    [[120, 262, 12], [392, 210, 12], [262, 96, 18]].forEach(([x, y, rr]) => { c.beginPath(); c.arc(x, y, rr, 0, 7); c.fill(); });
   },
   'Цветокоррекция'(c) {
-    c.lineWidth = 14;
+    c.lineWidth = 10;
     [[256, 140], [214, 214], [298, 214]].forEach(([x, y]) => { c.beginPath(); c.arc(x, y, 62, 0, 7); c.stroke(); });
   },
   'Звук'(c) {
-    c.lineWidth = 18; c.lineCap = 'round';
+    c.lineWidth = 12; c.lineCap = 'round';
     [44, 84, 140, 100, 160, 92, 52].forEach((h, i) => {
       const x = 148 + i * 36;
       c.beginPath(); c.moveTo(x, 184 - h / 2); c.lineTo(x, 184 + h / 2); c.stroke();
@@ -67,8 +67,8 @@ function faceCanvas(label, kind) {
   c.fillStyle = ink; c.strokeStyle = ink;
   ICONS[label](c);
   let fs = 62;
-  c.font = `700 ${fs}px Montserrat, sans-serif`;
-  while (c.measureText(label).width > TEX - 70 && fs > 30) { fs -= 2; c.font = `700 ${fs}px Montserrat, sans-serif`; }
+  c.font = `600 ${fs}px Montserrat, sans-serif`;
+  while (c.measureText(label).width > TEX - 70 && fs > 30) { fs -= 2; c.font = `600 ${fs}px Montserrat, sans-serif`; }
   c.textAlign = 'center';
   c.textBaseline = 'middle';
   c.fillText(label, TEX / 2, 372);
@@ -86,7 +86,7 @@ function roundedSquare(s, r) {
 }
 
 export async function createTiles(host, items) {
-  if (document.fonts) await document.fonts.load('700 60px Montserrat').catch(() => {});
+  if (document.fonts) await document.fonts.load('600 60px Montserrat').catch(() => {});
   const canvas = document.createElement('canvas');
   canvas.className = 'svc3d__gl';
   canvas.setAttribute('aria-hidden', 'true');
@@ -130,9 +130,8 @@ export async function createTiles(host, items) {
       color: 0xffffff, metalness: 0.4, roughness: 1, envMapIntensity: 1.0,
       emissive: 0xffffff, emissiveMap: tex('glow'), emissiveIntensity: 0.3,
     });
-    // бока и фаска — свой материал у каждой плитки: при наведении это светящийся контур
     const side = new THREE.MeshStandardMaterial({
-      color: 0x18181a, metalness: 0.85, roughness: 0.32, envMapIntensity: 0.9, emissive: LIME, emissiveIntensity: 0,
+      color: 0x18181a, metalness: 0.85, roughness: 0.32, envMapIntensity: 0.9,
     });
     const mesh = new THREE.Mesh(geo, [face, side]);
     const L = LAYOUT[i % LAYOUT.length];
@@ -197,7 +196,7 @@ export async function createTiles(host, items) {
     const gz = Math.sin(t * 0.12) * 0.06;
     group.rotation.z = gz;
     tiles.forEach((tile, i) => {
-      const { mesh, face, side, L, phase } = tile;
+      const { mesh, face, L, phase } = tile;
       // h: 0 — обычное покачивание, 1 — плитка ровно смотрит на зрителя и светится
       tile.h += ((i === hover ? 1 : 0) - tile.h) * (reduce ? 1 : ease);
       const h = tile.h, k = 1 - h;
@@ -210,7 +209,6 @@ export async function createTiles(host, items) {
       mesh.position.z = Math.sin(t * 0.6 + phase) * 0.12 * k + h * 0.35;
       face.emissive.copy(WHITE).lerp(LIME, h);
       face.emissiveIntensity = 0.3 + h * 0.85; // белое — тусклое, лайм — как раньше
-      side.emissiveIntensity = h * 0.55;
       tile.d = (tile.d || 0) + (dim - (tile.d || 0)) * (reduce ? 1 : easeD);
       face.color.setScalar(1 - tile.d * 0.35);
     });
