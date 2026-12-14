@@ -251,60 +251,70 @@ main > section { position: relative; padding-left: var(--pad); padding-right: va
   margin-top: 64px; max-width: 900px;
   display: grid; grid-template-columns: 1fr 1fr; gap: 14px;
 }
-/* карточка: тёмное стекло без размытия (дёшево), цветное свечение из угла, светлая кромка сверху */
+/* карточка — «жидкое стекло» как в iOS: прозрачная, размывает и чуть высветляет то, что позади,
+   световая кромка ярче всего сверху слева (блик) и снизу справа (отражение) */
 .services__list li {
-  --mx: 80%; --my: 90%; --hot: 0;
-  position: relative; overflow: hidden; isolation: isolate;
+  --mx: 50%; --my: 50%;
+  position: relative; isolation: isolate;
   display: flex; flex-direction: column; justify-content: space-between;
   min-height: clamp(170px, calc(27 * var(--vh)), 280px);
   padding: clamp(20px, 2.4vw, 34px);
-  border-radius: 22px;
-  background: linear-gradient(160deg, rgba(255,255,255,.07), rgba(255,255,255,.015) 60%), rgba(12,12,12,.55);
+  border-radius: 26px;
+  overflow: hidden;
+  background: linear-gradient(145deg, rgba(255,255,255,.11) 0%, rgba(255,255,255,.035) 45%, rgba(255,255,255,.07) 100%);
+  backdrop-filter: blur(22px) saturate(1.8) brightness(1.08);
+  -webkit-backdrop-filter: blur(22px) saturate(1.8) brightness(1.08);
   box-shadow:
-    inset 0 0 0 1px rgba(255,255,255,.09),
-    inset 0 1px 0 rgba(255,255,255,.16);
+    inset 0 1px 0 rgba(255,255,255,.28),
+    inset 0 0 24px rgba(255,255,255,.04),
+    0 18px 50px -18px rgba(0,0,0,.6);
   transition: transform .6s var(--ease), box-shadow .5s ease;
 }
-/* постоянное свечение цвета карточки из нижнего правого угла */
+/* кромка стекла: градиентная рамка 1px (ярко сверху слева → почти нет посередине → отражение снизу справа) */
 .services__list li::before {
   content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
-  background: radial-gradient(90% 80% at 100% 100%, color-mix(in srgb, var(--c) 26%, transparent), transparent 70%);
-  transition: opacity .5s ease;
-  opacity: .75;
+  border-radius: inherit; padding: 1px;
+  background: linear-gradient(135deg, rgba(255,255,255,.55), rgba(255,255,255,.08) 35%, rgba(255,255,255,.04) 65%, rgba(255,255,255,.32));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
 }
-/* пятно света за курсором (только на компьютере) */
+/* блик на поверхности + мягкое пятно света за курсором (только на компьютере) */
 .services__list li::after {
   content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
-  background: radial-gradient(260px circle at var(--mx) var(--my), color-mix(in srgb, var(--c) 30%, transparent), transparent 70%);
-  opacity: 0;
+  background:
+    radial-gradient(240px circle at var(--mx) var(--my), rgba(255,255,255,.12), transparent 70%),
+    radial-gradient(120% 70% at 0% 0%, rgba(255,255,255,.09), transparent 55%);
+  opacity: .6;
   transition: opacity .4s ease;
 }
 .services__list b {
   font-weight: 700; font-size: clamp(22px, 2.35vw, 38px); line-height: 1.04; letter-spacing: -.035em;
   transition: transform .6s var(--ease);
 }
-/* иконки: тонкая линия цвета карточки */
+/* иконки: тонкая белая линия */
 .svc-ico {
   width: clamp(38px, 3.6vw, 54px); height: auto;
-  fill: none; stroke: var(--c); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round;
+  fill: none; stroke: rgba(255,255,255,.92); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
   overflow: visible;
 }
-.svc-ico--motion circle { fill: var(--c); stroke: none; }
-.svc-ico--color circle { fill: color-mix(in srgb, var(--c) 14%, transparent); mix-blend-mode: screen; }
-.svc-ico__head { stroke: #fff; stroke-width: 1.6; }
+.svc-ico--motion circle { fill: #fff; stroke: none; }
+.svc-ico--color circle { fill: rgba(255,255,255,.08); }
+.svc-ico__head { stroke: #fff; stroke-width: 1.6; opacity: .7; }
 .svc-ico--sound line { transform-box: fill-box; transform-origin: center; }
 .svc-ico__spin { transform-origin: 24px 24px; }
 .svc-ico__curve { stroke-dasharray: 70; stroke-dashoffset: 0; }
+/* телефон: без размытия позади (в Telegram на iOS оно тормозит) — стекло имитируется прозрачностью и кромкой */
+.no-3d .services__list li { backdrop-filter: none; -webkit-backdrop-filter: none; background: linear-gradient(145deg, rgba(255,255,255,.13) 0%, rgba(255,255,255,.05) 45%, rgba(255,255,255,.09) 100%); }
 
 @media (hover: hover) {
   .services__list li:hover {
     transform: translateY(-4px);
     box-shadow:
-      inset 0 0 0 1px color-mix(in srgb, var(--c) 55%, transparent),
-      inset 0 1px 0 rgba(255,255,255,.22),
-      0 20px 60px -20px color-mix(in srgb, var(--c) 45%, transparent);
+      inset 0 1px 0 rgba(255,255,255,.4),
+      inset 0 0 30px rgba(255,255,255,.07),
+      0 26px 60px -20px rgba(0,0,0,.7);
   }
-  .services__list li:hover::before { opacity: 1; }
   .services__list li:hover::after { opacity: 1; }
   .services__list li:hover b { transform: translateX(6px); }
   /* иконки оживают только при наведении — в покое ничего не анимируется */
