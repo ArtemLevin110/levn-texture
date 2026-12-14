@@ -1,8 +1,8 @@
 /* =========================================================
    Услуги: объёмные 3D-плитки (как в референсе) — тёмный «металл с блёстками»,
    иконка и название выдавлены внутрь. Плитки висят группой и сами слегка покачиваются.
-   При наведении плитка выравнивается к зрителю, гравировка загорается лаймом,
-   рядом появляется рамка с описанием. Рисуются только пока раздел на экране.
+   Гравировка светится белым; при наведении плитка выравнивается к зрителю,
+   гравировка и контур загораются лаймом. Рисуются только пока раздел на экране.
    ========================================================= */
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
@@ -10,14 +10,14 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 const TEX = 512;       // разрешение лицевой текстуры плитки
 const SIZE = 1.6;      // сторона плитки (единицы сцены)
 const DEPTH = 0.32;    // толщина
-const GLOW = 0xc6ff1a; // цвет подсветки гравировки (акцент)
+const WHITE = new THREE.Color(0xffffff); // гравировка светится белым всегда…
+const LIME = new THREE.Color(0xc6ff1a);  // …и лаймом при наведении (вместе с контуром плитки)
 // раскладка группой: x, y, наклоны (rx, ry, rz) — как россыпь в референсе
 const LAYOUT = [
-  // между колонками — проход, где появляется рамка с описанием
-  { x: -1.82, y: 1.02, rx: 0.30, ry: 0.34, rz: 0.10 },
-  { x: 1.88, y: 0.88, rx: 0.22, ry: -0.38, rz: -0.12 },
-  { x: -1.92, y: -1.02, rx: -0.28, ry: 0.30, rz: -0.08 },
-  { x: 1.78, y: -1.12, rx: -0.24, ry: -0.34, rz: 0.14 },
+  { x: -1.12, y: 1.02, rx: 0.30, ry: 0.34, rz: 0.10 },
+  { x: 1.18, y: 0.88, rx: 0.22, ry: -0.38, rz: -0.12 },
+  { x: -1.22, y: -1.02, rx: -0.28, ry: 0.30, rz: -0.08 },
+  { x: 1.08, y: -1.12, rx: -0.24, ry: -0.34, rz: 0.14 },
 ];
 
 // иконки рисуются тонкой «гравировкой» на canvas (белое — поверхность, чёрное — углубление)
@@ -112,11 +112,10 @@ export async function createTiles(host, items) {
     depth: DEPTH, bevelEnabled: true, bevelThickness: 0.07, bevelSize: 0.07, bevelSegments: 5, curveSegments: 14,
   });
   geo.translate(0, 0, -DEPTH / 2);
-  const side = new THREE.MeshStandardMaterial({ color: 0x18181a, metalness: 0.85, roughness: 0.32, envMapIntensity: 0.9 });
 
   const group = new THREE.Group();
   scene.add(group);
-  const tiles = items.map(({ label, desc }, i) => {
+  const tiles = items.map((label, i) => {
     const tex = (kind) => {
       const t = new THREE.CanvasTexture(faceCanvas(label, kind));
       // UV лицевой стороны = координаты формы (-SIZE/2..SIZE/2) → растягиваем текстуру на плитку
@@ -129,7 +128,11 @@ export async function createTiles(host, items) {
     const face = new THREE.MeshStandardMaterial({
       map: tex('color'), bumpMap: tex('bump'), bumpScale: 4, roughnessMap: tex('rough'),
       color: 0xffffff, metalness: 0.4, roughness: 1, envMapIntensity: 1.0,
-      emissive: GLOW, emissiveMap: tex('glow'), emissiveIntensity: 0,
+      emissive: 0xffffff, emissiveMap: tex('glow'), emissiveIntensity: 0.8,
+    });
+    // бока и фаска — свой материал у каждой плитки: при наведении это светящийся контур
+    const side = new THREE.MeshStandardMaterial({
+      color: 0x18181a, metalness: 0.85, roughness: 0.32, envMapIntensity: 0.9, emissive: LIME, emissiveIntensity: 0,
     });
     const mesh = new THREE.Mesh(geo, [face, side]);
     const L = LAYOUT[i % LAYOUT.length];
@@ -137,66 +140,41 @@ export async function createTiles(host, items) {
     pivot.position.set(L.x, L.y, 0);
     pivot.add(mesh);
     group.add(pivot);
-    return { mesh, face, pivot, L, label, desc, phase: i * 1.7, h: 0 };
+    return { mesh, face, side, pivot, L, phase: i * 1.7, h: 0 };
   });
 
-  // рамка с описанием (HTML поверх холста)
-  const tip = document.createElement('div');
-  tip.className = 'svc3d__tip';
-  tip.setAttribute('aria-hidden', 'true');
-  tip.innerHTML = '<b></b><p></p>';
-  host.appendChild(tip);
-
-  // наведение: луч от курсора только по плиткам
+  // наведение: луч от курсора по неподвижным невидимым «мишеням» (по одной на плитку).
+  // По самой плитке целиться нельзя: она поворачивается при наведении, край уходит из-под
+  // курсора — и подсветка мигала или не включалась.
+  const hitGeo = new THREE.PlaneGeometry(SIZE + 0.2, SIZE + 0.2);
+  const hitMat = new THREE.MeshBasicMaterial({ visible: false });
+  tiles.forEach((t) => { t.hit = new THREE.Mesh(hitGeo, hitMat); t.pivot.add(t.hit); });
   const ray = new THREE.Raycaster();
   const ndc = new THREE.Vector2();
-  let hover = -1;
-  function pick(e) {
-    const r = canvas.getBoundingClientRect();
-    ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
-    ray.setFromCamera(ndc, view);
-    const hit = ray.intersectObjects(tiles.map((t) => t.mesh), false)[0];
-    const idx = hit ? tiles.findIndex((t) => t.mesh === hit.object) : -1;
-    if (idx !== hover) { hover = idx; showTip(); }
+  let hover = -1, pointer = null;
+  function pick() {
+    let idx = -1;
+    if (pointer) {
+      const r = canvas.getBoundingClientRect();
+      ndc.set(((pointer.x - r.left) / r.width) * 2 - 1, -((pointer.y - r.top) / r.height) * 2 + 1);
+      ray.setFromCamera(ndc, view);
+      const hit = ray.intersectObjects(tiles.map((t) => t.hit), false)[0];
+      idx = hit ? tiles.findIndex((t) => t.hit === hit.object) : -1;
+    }
+    if (idx !== hover) { hover = idx; canvas.style.cursor = hover >= 0 ? 'pointer' : ''; }
   }
-  canvas.addEventListener('pointermove', pick);
-  canvas.addEventListener('pointerleave', () => { hover = -1; showTip(); });
   const kick = () => { if (visible && !raf) raf = requestAnimationFrame(frame); };
-  canvas.addEventListener('pointermove', kick);
-  canvas.addEventListener('pointerleave', kick);
-
-  const v = new THREE.Vector3();
-  function showTip() {
-    canvas.style.cursor = hover >= 0 ? 'pointer' : '';
-    if (hover < 0) { tip.classList.remove('is-on'); return; }
-    const t = tiles[hover];
-    tip.querySelector('b').textContent = t.label;
-    tip.querySelector('p').textContent = t.desc;
-    // центр и полуширина плитки на экране (в пикселях холста)
-    const w = host.clientWidth, h = host.clientHeight;
-    t.pivot.getWorldPosition(v); const cx = v.x, cy = v.y;
-    v.project(view);
-    const px = (v.x + 1) / 2 * w, py = (1 - v.y) / 2 * h;
-    v.set(cx + SIZE / 2 + 0.08, cy, 0).project(view);
-    const half = (v.x + 1) / 2 * w - px;
-    // рамка — в проходе между колонками, со стороны центра
-    const left = px > w / 2;
-    const room = Math.abs(w / 2 - px) * 2 - half * 2;
-    const gap = 14, tw = Math.round(Math.min(240, Math.max(180, room - gap * 2)));
-    tip.style.width = `${tw}px`;
-    const x = left ? px - half - gap - tw : px + half + gap;
-    tip.style.left = `${Math.round(x)}px`;
-    tip.style.top = `${Math.round(Math.min(Math.max(py, 80), h - 80))}px`;
-    tip.style.setProperty('--tx', left ? '-8px' : '8px');
-    tip.classList.add('is-on');
-  }
+  canvas.addEventListener('pointermove', (e) => { pointer = { x: e.clientX, y: e.clientY }; pick(); kick(); });
+  canvas.addEventListener('pointerleave', () => { pointer = null; pick(); kick(); });
+  // при прокрутке колесом курсор стоит, а плитки едут под ним — перепроверяем
+  addEventListener('scroll', () => { if (pointer && visible) pick(); }, { passive: true });
 
   function resize() {
     const w = host.clientWidth, h = host.clientHeight;
     renderer.setSize(w, h, false);
     view.aspect = w / h;
-    // вписываем группу (~6 × 4.4 единицы) в холст
-    const halfH = 2.55, halfW = 3.0;
+    // вписываем группу (~4.4 × 4.4 единицы) в холст
+    const halfH = 2.55, halfW = 2.55;
     const fit = Math.max(halfH, halfW / view.aspect);
     view.position.z = fit / Math.tan(THREE.MathUtils.degToRad(view.fov / 2));
     view.updateProjectionMatrix();
@@ -213,12 +191,13 @@ export async function createTiles(host, items) {
     if (!visible) return;
     const t = reduce ? 0 : clock.getElapsedTime();
     // каждая плитка медленно и чуть-чуть покачивается вокруг своего наклона
+    if (pointer) pick();
     const now = clock.getElapsedTime(), dt = Math.min(now - last, 0.1); last = now;
     const ease = 1 - Math.exp(-dt * 9), easeD = 1 - Math.exp(-dt * 6);
     const gz = Math.sin(t * 0.12) * 0.06;
     group.rotation.z = gz;
     tiles.forEach((tile, i) => {
-      const { mesh, face, L, phase } = tile;
+      const { mesh, face, side, L, phase } = tile;
       // h: 0 — обычное покачивание, 1 — плитка ровно смотрит на зрителя и светится
       tile.h += ((i === hover ? 1 : 0) - tile.h) * (reduce ? 1 : ease);
       const h = tile.h, k = 1 - h;
@@ -229,7 +208,9 @@ export async function createTiles(host, items) {
         (L.rz + Math.sin(t * 0.33 + phase) * 0.05) * k - gz * h,
       );
       mesh.position.z = Math.sin(t * 0.6 + phase) * 0.12 * k + h * 0.35;
-      face.emissiveIntensity = h * 2.2;
+      face.emissive.copy(WHITE).lerp(LIME, h);
+      face.emissiveIntensity = 0.8 + h * 0.35;
+      side.emissiveIntensity = h * 0.55;
       tile.d = (tile.d || 0) + (dim - (tile.d || 0)) * (reduce ? 1 : easeD);
       face.color.setScalar(1 - tile.d * 0.35);
     });
