@@ -11,7 +11,7 @@ export const LOOKS = {
   pearl:  { mode: 'SILK',   dark: false, accent: '#2b3dff', onAccent: '#ffffff', title: 'Жемчуг' },
   vortex: { mode: 'VORTEX', dark: true,  accent: '#c6ff1a', onAccent: '#0b0b0b', title: 'Воронка' },
   mist:   { mode: 'FOG',    dark: false, accent: '#ff5a1f', onAccent: '#ffffff', title: 'Туман' },
-  storm:  { mode: 'FOG',    dark: true,  accent: '#8fd3ff', onAccent: '#0b0b0b', title: 'Шторм' },
+  storm:  { mode: 'FOG',    dark: true,  accent: '#c6ff1a', onAccent: '#0b0b0b', title: 'Шторм' },
 };
 
 export function currentLook() {

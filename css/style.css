@@ -62,7 +62,7 @@ html[data-look="noir"] body   { --red: #e3120b; }
 html[data-look="pearl"] body  { --red: #2b3dff; }
 html[data-look="vortex"] body { --red: #c6ff1a; --on-red: #0b0b0b; }
 html[data-look="mist"] body   { --red: #ff5a1f; --paper: #f4f3ef; }
-html[data-look="storm"] body  { --red: #8fd3ff; --on-red: #0b0b0b; }
+html[data-look="storm"] body  { --red: #c6ff1a; --on-red: #0b0b0b; }
 /* тёмные варианты тёмные целиком */
 html:is([data-look="noir"], [data-look="vortex"], [data-look="storm"]) :is(body, body.is-dark) { --bg: #0a0a0a; --fg: #ecebe6; }
 /* телефоны: вместо шейдера — неподвижный кадр того же фона */
