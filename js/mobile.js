@@ -37,7 +37,7 @@
   }
 
   // появление блоков — один раз, CSS-переходом (opacity/transform на видеокарте)
-  var targets = $$('.title, .contact__title, .reel__frame, .about__text, .about__facts > div, .works__list li, .svc3d, .contact__mail, .contact__links li');
+  var targets = $$('.title, .contact__title, .reel__frame, .about__text, .about__facts > div, .works__list li, .services__list li, .contact__mail, .contact__links li');
   targets.forEach(function (el) { el.classList.add('m-reveal'); });
   var revealer = new IntersectionObserver(function (entries) {
     entries.forEach(function (e) {

@@ -1,7 +1,8 @@
 /* =========================================================
    Услуги: объёмные 3D-плитки (как в референсе) — тёмный «металл с блёстками»,
-   иконка и название выдавлены внутрь. Плитки висят группой и сами слегка покачиваются,
-   на действия посетителя не реагируют. Рисуются только пока раздел на экране.
+   иконка и название выдавлены внутрь. Плитки висят группой и сами слегка покачиваются.
+   При наведении плитка выравнивается к зрителю, гравировка загорается лаймом,
+   рядом появляется рамка с описанием. Рисуются только пока раздел на экране.
    ========================================================= */
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
@@ -9,12 +10,14 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 const TEX = 512;       // разрешение лицевой текстуры плитки
 const SIZE = 1.6;      // сторона плитки (единицы сцены)
 const DEPTH = 0.32;    // толщина
+const GLOW = 0xc6ff1a; // цвет подсветки гравировки (акцент)
 // раскладка группой: x, y, наклоны (rx, ry, rz) — как россыпь в референсе
 const LAYOUT = [
-  { x: -1.12, y: 1.02, rx: 0.30, ry: 0.34, rz: 0.10 },
-  { x: 1.18, y: 0.88, rx: 0.22, ry: -0.38, rz: -0.12 },
-  { x: -1.22, y: -1.02, rx: -0.28, ry: 0.30, rz: -0.08 },
-  { x: 1.08, y: -1.12, rx: -0.24, ry: -0.34, rz: 0.14 },
+  // между колонками — проход, где появляется рамка с описанием
+  { x: -1.82, y: 1.02, rx: 0.30, ry: 0.34, rz: 0.10 },
+  { x: 1.88, y: 0.88, rx: 0.22, ry: -0.38, rz: -0.12 },
+  { x: -1.92, y: -1.02, rx: -0.28, ry: 0.30, rz: -0.08 },
+  { x: 1.78, y: -1.12, rx: -0.24, ry: -0.34, rz: 0.14 },
 ];
 
 // иконки рисуются тонкой «гравировкой» на canvas (белое — поверхность, чёрное — углубление)
@@ -48,9 +51,10 @@ function faceCanvas(label, kind) {
   const cv = document.createElement('canvas');
   cv.width = cv.height = TEX;
   const c = cv.getContext('2d');
-  // kind: 'bump' — карта рельефа (белое высоко, чёрное — гравировка); 'rough' — шероховатость; 'color' — цвет с блёстками
-  const base = kind === 'bump' ? '#fff' : kind === 'rough' ? '#a0a0a0' : '#38383c';
-  const ink = kind === 'bump' ? '#000' : kind === 'rough' ? '#404040' : '#08080a';
+  // kind: 'bump' — карта рельефа (белое высоко, чёрное — гравировка); 'rough' — шероховатость;
+  // 'color' — цвет с блёстками; 'glow' — маска свечения (светится только гравировка)
+  const base = { bump: '#fff', rough: '#a0a0a0', color: '#38383c', glow: '#000' }[kind];
+  const ink = { bump: '#000', rough: '#404040', color: '#08080a', glow: '#fff' }[kind];
   c.fillStyle = base;
   c.fillRect(0, 0, TEX, TEX);
   if (kind === 'color') {
@@ -81,7 +85,7 @@ function roundedSquare(s, r) {
   return sh;
 }
 
-export async function createTiles(host, labels) {
+export async function createTiles(host, items) {
   if (document.fonts) await document.fonts.load('700 60px Montserrat').catch(() => {});
   const canvas = document.createElement('canvas');
   canvas.className = 'svc3d__gl';
@@ -112,7 +116,7 @@ export async function createTiles(host, labels) {
 
   const group = new THREE.Group();
   scene.add(group);
-  const tiles = labels.map((label, i) => {
+  const tiles = items.map(({ label, desc }, i) => {
     const tex = (kind) => {
       const t = new THREE.CanvasTexture(faceCanvas(label, kind));
       // UV лицевой стороны = координаты формы (-SIZE/2..SIZE/2) → растягиваем текстуру на плитку
@@ -125,6 +129,7 @@ export async function createTiles(host, labels) {
     const face = new THREE.MeshStandardMaterial({
       map: tex('color'), bumpMap: tex('bump'), bumpScale: 4, roughnessMap: tex('rough'),
       color: 0xffffff, metalness: 0.4, roughness: 1, envMapIntensity: 1.0,
+      emissive: GLOW, emissiveMap: tex('glow'), emissiveIntensity: 0,
     });
     const mesh = new THREE.Mesh(geo, [face, side]);
     const L = LAYOUT[i % LAYOUT.length];
@@ -132,15 +137,66 @@ export async function createTiles(host, labels) {
     pivot.position.set(L.x, L.y, 0);
     pivot.add(mesh);
     group.add(pivot);
-    return { mesh, L, phase: i * 1.7 };
+    return { mesh, face, pivot, L, label, desc, phase: i * 1.7, h: 0 };
   });
+
+  // рамка с описанием (HTML поверх холста)
+  const tip = document.createElement('div');
+  tip.className = 'svc3d__tip';
+  tip.setAttribute('aria-hidden', 'true');
+  tip.innerHTML = '<b></b><p></p>';
+  host.appendChild(tip);
+
+  // наведение: луч от курсора только по плиткам
+  const ray = new THREE.Raycaster();
+  const ndc = new THREE.Vector2();
+  let hover = -1;
+  function pick(e) {
+    const r = canvas.getBoundingClientRect();
+    ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+    ray.setFromCamera(ndc, view);
+    const hit = ray.intersectObjects(tiles.map((t) => t.mesh), false)[0];
+    const idx = hit ? tiles.findIndex((t) => t.mesh === hit.object) : -1;
+    if (idx !== hover) { hover = idx; showTip(); }
+  }
+  canvas.addEventListener('pointermove', pick);
+  canvas.addEventListener('pointerleave', () => { hover = -1; showTip(); });
+  const kick = () => { if (visible && !raf) raf = requestAnimationFrame(frame); };
+  canvas.addEventListener('pointermove', kick);
+  canvas.addEventListener('pointerleave', kick);
+
+  const v = new THREE.Vector3();
+  function showTip() {
+    canvas.style.cursor = hover >= 0 ? 'pointer' : '';
+    if (hover < 0) { tip.classList.remove('is-on'); return; }
+    const t = tiles[hover];
+    tip.querySelector('b').textContent = t.label;
+    tip.querySelector('p').textContent = t.desc;
+    // центр и полуширина плитки на экране (в пикселях холста)
+    const w = host.clientWidth, h = host.clientHeight;
+    t.pivot.getWorldPosition(v); const cx = v.x, cy = v.y;
+    v.project(view);
+    const px = (v.x + 1) / 2 * w, py = (1 - v.y) / 2 * h;
+    v.set(cx + SIZE / 2 + 0.08, cy, 0).project(view);
+    const half = (v.x + 1) / 2 * w - px;
+    // рамка — в проходе между колонками, со стороны центра
+    const left = px > w / 2;
+    const room = Math.abs(w / 2 - px) * 2 - half * 2;
+    const gap = 14, tw = Math.round(Math.min(240, Math.max(180, room - gap * 2)));
+    tip.style.width = `${tw}px`;
+    const x = left ? px - half - gap - tw : px + half + gap;
+    tip.style.left = `${Math.round(x)}px`;
+    tip.style.top = `${Math.round(Math.min(Math.max(py, 80), h - 80))}px`;
+    tip.style.setProperty('--tx', left ? '-8px' : '8px');
+    tip.classList.add('is-on');
+  }
 
   function resize() {
     const w = host.clientWidth, h = host.clientHeight;
     renderer.setSize(w, h, false);
     view.aspect = w / h;
-    // вписываем группу (~4.4 × 4.4 единицы) в холст по меньшей стороне
-    const halfH = 2.55, halfW = 2.55;
+    // вписываем группу (~6 × 4.4 единицы) в холст
+    const halfH = 2.55, halfW = 3.0;
     const fit = Math.max(halfH, halfW / view.aspect);
     view.position.z = fit / Math.tan(THREE.MathUtils.degToRad(view.fov / 2));
     view.updateProjectionMatrix();
@@ -151,22 +207,36 @@ export async function createTiles(host, labels) {
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let visible = false, raf = 0;
   const clock = new THREE.Clock();
+  let last = 0;
   function frame() {
     raf = 0;
     if (!visible) return;
     const t = reduce ? 0 : clock.getElapsedTime();
     // каждая плитка медленно и чуть-чуть покачивается вокруг своего наклона
-    tiles.forEach(({ mesh, L, phase }) => {
+    const now = clock.getElapsedTime(), dt = Math.min(now - last, 0.1); last = now;
+    const ease = 1 - Math.exp(-dt * 9), easeD = 1 - Math.exp(-dt * 6);
+    const gz = Math.sin(t * 0.12) * 0.06;
+    group.rotation.z = gz;
+    tiles.forEach((tile, i) => {
+      const { mesh, face, L, phase } = tile;
+      // h: 0 — обычное покачивание, 1 — плитка ровно смотрит на зрителя и светится
+      tile.h += ((i === hover ? 1 : 0) - tile.h) * (reduce ? 1 : ease);
+      const h = tile.h, k = 1 - h;
+      const dim = hover >= 0 && i !== hover ? 1 : 0;
       mesh.rotation.set(
-        L.rx + Math.sin(t * 0.55 + phase) * 0.12,
-        L.ry + Math.sin(t * 0.42 + phase * 1.3) * 0.2,
-        L.rz + Math.sin(t * 0.33 + phase) * 0.05,
+        (L.rx + Math.sin(t * 0.55 + phase) * 0.12) * k,
+        (L.ry + Math.sin(t * 0.42 + phase * 1.3) * 0.2) * k,
+        (L.rz + Math.sin(t * 0.33 + phase) * 0.05) * k - gz * h,
       );
-      mesh.position.z = Math.sin(t * 0.6 + phase) * 0.12;
+      mesh.position.z = Math.sin(t * 0.6 + phase) * 0.12 * k + h * 0.35;
+      face.emissiveIntensity = h * 2.2;
+      tile.d = (tile.d || 0) + (dim - (tile.d || 0)) * (reduce ? 1 : easeD);
+      face.color.setScalar(1 - tile.d * 0.35);
     });
-    group.rotation.z = Math.sin(t * 0.12) * 0.06;
     renderer.render(scene, view);
-    if (!reduce) raf = requestAnimationFrame(frame);
+    // при reduced-motion перерисовываем только пока идёт переход наведения
+    const settling = tiles.some((x) => Math.abs(x.h - (tiles.indexOf(x) === hover ? 1 : 0)) > 0.01);
+    if (!reduce || settling) raf = requestAnimationFrame(frame);
   }
   new IntersectionObserver((entries) => {
     visible = entries[0].isIntersecting;

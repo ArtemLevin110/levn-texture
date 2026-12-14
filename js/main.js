@@ -624,7 +624,10 @@ function setupPreview() {
 if (renderer) {
   const host = $('.svc3d');
   if (host) import(`./tiles.js${new URL(import.meta.url).search}`)
-    .then((m) => m.createTiles(host, $$('.services__list li').map((li) => li.textContent.trim())))
+    .then((m) => m.createTiles(host, $$('.services__list li').map((li) => ({
+      label: li.querySelector('b').textContent.trim(),
+      desc: li.querySelector('p').textContent.trim(),
+    }))))
     .catch((err) => console.warn('3D-плитки отключены:', err));
 }
 
