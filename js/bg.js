@@ -1,23 +1,10 @@
 /* =========================================================
-   Живой фон: полноэкранный шейдер (WebGL1) под всем сайтом.
-   Варианты оформления (look) выбираются параметром ?look=… — см. LOOKS.
-   Каждый вариант задаёт сцену фона, базовую тему (тёмная/светлая) и акцентный цвет.
-   Фон реагирует на курсор (свет/параллакс), прокрутку (скорость разгоняет движение,
-   под контентом фон затихает), смену темы на блоке работ и наведение на работы (вспышка акцента).
+   Живой фон «Шторм»: полноэкранный шейдер (WebGL1) под всем сайтом —
+   грозовое небо, облака, хребты в дымке. Реагирует на курсор (параллакс),
+   прокрутку (скорость разгоняет облака и туман, земля уходит вниз, фон слегка темнеет)
+   и наведение на работы (вспышка акцента у курсора).
+   (Другие варианты — шёлк, воронка, светлый туман — есть в истории git.)
    ========================================================= */
-
-export const LOOKS = {
-  noir:   { mode: 'SILK',   dark: true,  accent: '#e3120b', onAccent: '#ffffff', title: 'Чёрный шёлк' },
-  pearl:  { mode: 'SILK',   dark: false, accent: '#2b3dff', onAccent: '#ffffff', title: 'Жемчуг' },
-  vortex: { mode: 'VORTEX', dark: true,  accent: '#c6ff1a', onAccent: '#0b0b0b', title: 'Воронка' },
-  mist:   { mode: 'FOG',    dark: false, accent: '#ff5a1f', onAccent: '#ffffff', title: 'Туман' },
-  storm:  { mode: 'FOG',    dark: true,  accent: '#c6ff1a', onAccent: '#0b0b0b', title: 'Шторм' },
-};
-
-export function currentLook() {
-  const id = document.documentElement.dataset.look;
-  return id && LOOKS[id] ? { id, ...LOOKS[id] } : null;
-}
 
 const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
 
@@ -50,54 +37,8 @@ float fbm(vec2 p) {
   return v;
 }
 
-/* ---------- SILK: глянцевые складки, по ним бегут блики ---------- */
-float silkH(vec2 p, float t) {
-  vec2 q = p;
-  q += 0.28 * vec2(sin(q.y * 1.6 + t * 0.9), sin(q.x * 1.2 - t * 0.7));
-  float h = sin(q.x * 2.1 + q.y * 1.2 + t) * 0.55;
-  h += sin(-q.x * 1.0 + q.y * 2.7 - t * 1.3 + sin(q.x * 1.4 + t) * 1.3) * 0.32;
-  h += sin(length(q - vec2(0.7, -0.35)) * 3.6 - t * 1.6) * 0.14;
-  return h;
-}
 vec3 scene(vec2 p, out float strength) {
   float t = uPhase;
-#if defined(SILK)
-  p = p * 1.45 + uMouse * vec2(0.06, -0.05);
-  float e = 0.003;
-  float h = silkH(p, t);
-  vec2 g = vec2(silkH(p + vec2(e, 0.0), t) - h, silkH(p + vec2(0.0, e), t) - h) / e;
-  vec3 n = normalize(vec3(-g * 0.75, 1.0));
-  vec3 L = normalize(vec3(-0.45 + uMouse.x * 0.7, 0.55 - uMouse.y * 0.5, 0.75));
-  float dif = clamp(dot(n, L), 0.0, 1.0);
-  float spec = pow(clamp(dot(reflect(-L, n), vec3(0.0, 0.0, 1.0)), 0.0, 1.0), 42.0);
-  float fres = pow(1.0 - n.z, 1.5);
-  // композиция: складки сильнее справа-сверху, слева у текста спокойнее
-  float comp = smoothstep(-1.1, 0.7, p.x * 0.9 + p.y * 0.5);
-  strength = comp;
-  float soft = pow(dif, 4.0);
-  vec3 dark = vec3(0.025) + vec3(0.42) * soft + vec3(1.0) * spec + uAccent * fres * 0.12;
-  vec3 light = vec3(0.935, 0.932, 0.915) * (0.60 + 0.40 * pow(dif, 1.6)) + vec3(0.12) * spec;
-  vec3 baseC = mix(vec3(0.925, 0.922, 0.905), vec3(0.03), uDark);
-  return mix(baseC, mix(light, dark, uDark), 0.3 + 0.7 * comp);
-#elif defined(VORTEX)
-  vec2 c = uFocus + uMouse * vec2(0.03, -0.03);
-  vec2 d = p - c;
-  float r = length(d);
-  float a = atan(d.y, d.x);
-  float lr = log(r + 0.001);
-  float phi = 2.0 * a + 3.2 * lr - t * 1.6;          // поперёк витка
-  float psi = 3.0 * a - 2.0 * lr * 1.6 + t * 0.6;     // вдоль витка
-  float tube = 0.5 + 0.5 * sin(phi);
-  float body = smoothstep(0.25, 0.95, tube);
-  float ribs = 0.55 + 0.45 * pow(0.5 + 0.5 * sin(psi * 22.0), 2.0);
-  float stripe = pow(max(sin(phi + 0.9 + uMouse.x * 0.6), 0.0), 10.0);
-  float depth = smoothstep(0.03, 0.45, r) * (0.55 + 0.45 * smoothstep(1.3, 0.35, r));
-  strength = depth;
-  float lum = body * ribs * (0.18 + 0.9 * stripe) * depth;
-  vec3 dark = vec3(0.03) + vec3(lum) + uAccent * stripe * body * depth * 0.07;
-  vec3 light = vec3(0.925, 0.922, 0.905) - vec3(0.42) * body * (1.0 - ribs * 0.6) * depth + vec3(0.06) * stripe * depth;
-  return mix(light, dark, uDark);
-#else
   // FOG: туманный пейзаж — небо, облака, хребты в дымке; при прокрутке земля уходит вниз
   vec3 skyD = mix(vec3(0.16, 0.165, 0.175), vec3(0.50, 0.505, 0.51), smoothstep(-0.45, 0.7, p.y));
   vec3 skyL = mix(vec3(0.97, 0.968, 0.958), vec3(0.86, 0.862, 0.855), smoothstep(-0.4, 0.7, p.y));
@@ -127,19 +68,14 @@ vec3 scene(vec2 p, out float strength) {
     col = mix(col, sky * mix(1.02, 1.15, uDark), band * 0.75);
   }
   return col;
-#endif
 }
 
 void main() {
   vec2 p = (gl_FragCoord.xy - 0.5 * uRes) / uRes.y;
   float strength;
   vec3 col = scene(p, strength);
-  // под контентом фон затихает, чтобы не мешать тексту
-  vec3 base = mix(vec3(0.925, 0.922, 0.905), vec3(0.04), uDark);
-#if defined(FOG)
-  base = col;
-#endif
-  col = mix(col, mix(base, col, 0.45), uCalm);
+  // при первой прокрутке фон чуть темнеет (за первый экран)
+  col *= 1.0 - 0.2 * smoothstep(0.0, 1.0, uScroll);
   // виньетка
   vec2 v = gl_FragCoord.xy / uRes - 0.5;
   col *= 1.0 - dot(v, v) * mix(0.12, 0.6, uDark);
@@ -170,7 +106,7 @@ export function createBackground(look) {
   try {
     prog = gl.createProgram();
     gl.attachShader(prog, compile(gl.VERTEX_SHADER, VERT));
-    gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, `#define ${look.mode}\n${FRAG}`));
+    gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, FRAG));
     gl.linkProgram(prog);
     if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
   } catch (err) {
@@ -193,7 +129,7 @@ export function createBackground(look) {
   document.body.prepend(canvas);
 
   // фон мягкий — рендерим в пониженном разрешении (слабая видеокарта), браузер растягивает
-  const SCALE = look.mode === 'FOG' ? 0.4 : 0.5;
+  const SCALE = 0.4;
   function resize() {
     canvas.width = Math.max(2, Math.round(innerWidth * SCALE));
     canvas.height = Math.max(2, Math.round(innerHeight * SCALE));

@@ -23,6 +23,8 @@
   if (nav && hero) {
     new IntersectionObserver(function (entries) {
       nav.classList.toggle('is-scrolled', !entries[0].isIntersecting);
+      // фон чуть темнеет после первого экрана
+      document.body.classList.toggle('is-scrolled', !entries[0].isIntersecting);
     }, { rootMargin: '-40% 0px 0px 0px' }).observe(hero);
   }
 

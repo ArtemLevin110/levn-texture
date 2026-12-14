@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { createBackground, currentLook } from './bg.js';
 
 const { gsap, ScrollTrigger, Lenis } = window;
 gsap.registerPlugin(ScrollTrigger);
@@ -52,12 +51,15 @@ const MODEL_SIZE = 3.6; // размер модели по самой длинн�
 // На них: без 3D, без плавного скролла Lenis (родной скролл iOS/Android плавнее и не лагает в Telegram).
 const NO_3D = document.documentElement.classList.contains('no-3d');
 
-// Вариант оформления (?look=…): живой фон, базовая тема и акцент. Без параметра — классический сайт.
-const LOOK = NO_3D ? null : currentLook();
+// Оформление «Шторм»: живой фон (js/bg.js), тёмная тема, акцент — кислотный лайм
+const LOOK = NO_3D ? null : { dark: true, accent: '#c6ff1a' };
 const BASE_DARK = !!(LOOK && LOOK.dark);
 let bg = null;
+// bg.js грузим с той же меткой версии (?v=…), что и main.js, — чтобы кэш не подсунул старый файл
 if (LOOK) {
-  try { bg = createBackground(LOOK); } catch (err) { console.warn('Фон отключён:', err); }
+  import(`./bg.js${new URL(import.meta.url).search}`)
+    .then((m) => { bg = m.createBackground(LOOK); })
+    .catch((err) => console.warn('Фон отключён:', err));
 }
 // тёмный ли сейчас фон (тёмные варианты тёмные целиком, у светлых тёмный блок работ)
 const isDarkNow = () => BASE_DARK || document.body.classList.contains('is-dark');
