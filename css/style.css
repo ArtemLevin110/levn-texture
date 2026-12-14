@@ -245,18 +245,47 @@ main > section { position: relative; padding-left: var(--pad); padding-right: va
 .preview video { width: 100%; height: 100%; object-fit: cover; display: block; }
 
 /* ---------- SERVICES ---------- */
-.services { padding-top: calc(16 * var(--vh)); padding-bottom: calc(24 * var(--vh)); }
-.services__list {
-  list-style: none; position: relative; z-index: 3;
-  margin-top: 64px; max-width: 900px;
-  border-top: 1px solid var(--line);
+/* слайд закреплён (sticky), пока прокрутка листает карточки: высота раздела = экран на карточку */
+.services { height: calc(400 * var(--vh)); padding: 0 !important; }
+.services__stage {
+  position: sticky; top: 0; z-index: 3;
+  height: calc(100 * var(--vh));
+  overflow: hidden;
+  display: flex; flex-direction: column; align-items: center;
+  padding: calc(28 * var(--vh)) var(--pad) 0;
 }
-.services__list li {
-  display: grid; grid-template-columns: 1fr 1fr; gap: 32px; align-items: baseline;
-  padding: 30px 0; border-bottom: 1px solid var(--line);
+.services__cam { position: absolute; left: 50%; top: calc(11 * var(--vh)); width: 220px; height: calc(13 * var(--vh)); transform: translateX(-50%); }
+.services__title { text-align: center; }
+.services__steps { position: absolute; left: 0; right: 0; top: calc(50 * var(--vh)); height: calc(300 * var(--vh)); display: flex; flex-direction: column; pointer-events: none; }
+.services__steps i { flex: 1; }
+/* веер: карточки поворачиваются вокруг точки далеко под экраном. --d — сдвиг от активной (дробный при прокрутке) */
+.services__fan { list-style: none; position: absolute; left: 50%; top: calc(46 * var(--vh)); width: 0; height: 0; }
+.svc {
+  --d: 0; --ad: 0;
+  --w: min(calc(34 * var(--vh)), 72vw);
+  position: absolute; left: calc(var(--w) / -2); top: 0;
+  width: var(--w); height: calc(var(--w) * 1.45);
+  transform-origin: 50% 240%;
+  transform: rotate(calc(var(--d) * 15deg)) translateY(calc(var(--ad) * 2.5 * var(--vh)));
+  opacity: calc(1.6 - var(--ad) * 0.5);
+  display: flex; flex-direction: column; justify-content: flex-end; gap: 10px;
+  padding: clamp(20px, 2vw, 30px);
+  border-radius: 26px;
+  background:
+    linear-gradient(172deg, #0c0c0c 0%, #0c0c0c 28%, var(--c2) 64%, var(--c1) 108%);
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.16), inset 0 1px 0 rgba(255,255,255,.3), 0 40px 90px rgba(0,0,0,.65);
+  color: var(--ink);
+  will-change: transform;
 }
-.services__list b { font-weight: 700; font-size: clamp(22px, 2.2vw, 34px); letter-spacing: -.03em; }
-.services__list p { font-size: 16px; color: var(--dim); }
+/* глянцевый блик и затемнение дальних карточек */
+.svc::before, .svc::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; }
+.svc::before { background: linear-gradient(118deg, rgba(255,255,255,.16) 0%, rgba(255,255,255,0) 32%); }
+.svc::after { background: #000; opacity: calc(var(--ad) * 0.42); }
+.svc b { position: relative; font-weight: 700; font-size: clamp(26px, 2.5vw, 42px); line-height: 1.02; letter-spacing: -.035em; }
+.svc p { position: relative; font-size: 15px; font-weight: 500; line-height: 1.4; opacity: .85; max-width: 24ch; }
+/* телефон: карточки перелистываются CSS-переходом по шагам */
+.no-3d .svc { transition: transform .9s var(--ease), opacity .6s ease; }
+.no-3d .svc::after { transition: opacity .6s ease; }
 
 /* ---------- CONTACT ---------- */
 .contact { min-height: calc(100 * var(--vh)); padding-top: calc(18 * var(--vh)); display: flex; flex-direction: column; }
@@ -291,7 +320,7 @@ main > section { position: relative; padding-left: var(--pad); padding-right: va
 
 /* ---------- колонка под камеру-навигацию справа (на широких экранах) ---------- */
 @media (min-width: 1001px) {
-  html:not(.no-3d) :is(.reel, .about, .works, .services, .contact) { padding-right: calc(40vw + var(--pad)); }
+  html:not(.no-3d) :is(.reel, .about, .works, .contact) { padding-right: calc(40vw + var(--pad)); }
   html:not(.no-3d) .reel__frame { width: 100%; }
   .works { grid-template-columns: 1fr; }
   .works__title { position: relative; top: 0; margin-bottom: 48px; }
@@ -335,8 +364,6 @@ html.no-3d { scroll-behavior: smooth; }
   .about { padding-top: calc(10 * var(--vh)); padding-bottom: calc(10 * var(--vh)); }
   .about__facts { margin-top: 48px; }
   .works { padding-top: calc(10 * var(--vh)); padding-bottom: calc(10 * var(--vh)); }
-  .services { padding-top: calc(8 * var(--vh)); padding-bottom: calc(12 * var(--vh)); }
-  .services__list { margin-top: 36px; }
   .contact { min-height: auto; padding-top: calc(10 * var(--vh)); }
   .footer { padding-top: 72px; }
 }
@@ -355,7 +382,10 @@ html.no-3d { scroll-behavior: smooth; }
   .hero__title { margin: calc(4 * var(--vh)) 0 calc(12 * var(--vh)); }
   .reel__frame { width: 100%; }
   .about__facts { grid-template-columns: 1fr; gap: 20px; }
-  .services__list li { grid-template-columns: 1fr; gap: 6px; }
   .footer { flex-direction: column; gap: 8px; }
   .preview { display: none; }
+}
+@media (max-width: 700px) {
+  .services__stage { padding-top: calc(14 * var(--vh)); }
+  .services__fan { top: calc(34 * var(--vh)); }
 }

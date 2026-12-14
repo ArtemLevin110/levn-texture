@@ -204,7 +204,9 @@ const SCREEN_ITEMS = [
   { id: 'services', label: 'Услуги' },
   { id: 'contact', label: 'Контакт' },
 ];
-const screenUI = { mesh: null, canvas: null, ctx: null, tex: null, on: 0, active: -2, hover: -2, drawnActive: -3, drawnHover: -3 };
+const screenUI = { mesh: null, canvas: null, ctx: null, tex: null, on: 0, active: -2, hover: -2, drawnActive: -3, drawnHover: -3, card: -1 };
+// названия карточек услуг — пока слайд услуг на экране, дисплей камеры крупно показывает текущую
+const CARD_LABELS = $$('.svc b').map((b) => b.textContent.trim().toUpperCase());
 
 function buildScreen(wrap, obj) {
   let target = null;
@@ -263,6 +265,18 @@ function drawScreen(time = 0) {
   ctx.fillText('------ МЕНЮ ------', W / 2, 78);
   ctx.textAlign = 'left';
 
+  if (screenUI.card >= 0) {
+    // режим «услуги»: одно слово во весь экран, по бокам — номер карточки из общего числа
+    const label = CARD_LABELS[screenUI.card] || '';
+    let size = 104;
+    ctx.font = vhsFont(size, 600);
+    while (ctx.measureText(label).width > W - 90 && size > 40) { size -= 4; ctx.font = vhsFont(size, 600); }
+    ctx.textAlign = 'center';
+    ctx.fillText(label, W / 2, H / 2 + 20);
+    ctx.font = vhsFont(30);
+    ctx.fillText(CARD_LABELS.map((_, i) => (i === screenUI.card ? '■' : '□')).join(' '), W / 2, H - 70);
+    ctx.textAlign = 'left';
+  } else {
   // пункты
   ctx.font = vhsFont(46);
   SCREEN_ITEMS.forEach((it, i) => {
@@ -290,6 +304,7 @@ function drawScreen(time = 0) {
   // разделитель и нижняя строка
   const lineY = MENU_TOP + SCREEN_ITEMS.length * MENU_ROW + 8;
   ctx.fillRect(68, lineY, 420, 2);
+  }
   ctx.restore();
 
   // сбой: иногда сдвигаем полосу кадра по горизонтали
@@ -329,6 +344,7 @@ function updateScreen(dt, time) {
 
   // активный раздел — тот, что пересекает середину экрана
   const mid = scrollY + innerHeight * 0.5;
+  screenUI.card = svcCam > 0.5 ? svcIndex : -1;
   screenUI.active = SCREEN_ITEMS.findIndex(({ id }) => {
     const el = document.getElementById(id);
     const top = el.getBoundingClientRect().top + scrollY;
@@ -345,7 +361,7 @@ function updateScreen(dt, time) {
 const raycaster = new THREE.Raycaster();
 const ndc = new THREE.Vector2();
 function screenItemAt(clientX, clientY) {
-  if (!screenUI.mesh || screenUI.on < 0.5) return -1;
+  if (!screenUI.mesh || screenUI.on < 0.5 || screenUI.card >= 0) return -1;
   ndc.set((clientX / innerWidth) * 2 - 1, -(clientY / innerHeight) * 2 + 1);
   raycaster.setFromCamera(ndc, view);
   // луч проверяем только по дисплею (он лицевой стороной к зрителю — сзади не ловится), это дёшево
@@ -398,20 +414,44 @@ function fitHeroPose() {
   const ppu = innerHeight / (2 * halfH); // пикселей на единицу сцены
   hero.s = (r.width * 0.9 / ppu) / MODEL_SIZE / baseScale();
 }
+// SERVICES — пока слайд услуг закреплён, камера стоит маленькой над заголовком (как значок),
+// экраном к зрителю, без разворотов — только переезд и масштаб. Место — .services__cam.
+const SERVICES = { x: 0, y: 0.7, rx: 0.08, ry: PI, rz: 0, s: 0.3 };
+let svcTop = 0, svcEnd = 0;
+function fitServicesPose() {
+  const sec = $('#services'), slot = $('.services__cam'), stage = $('.services__stage');
+  if (!sec || !slot) return;
+  svcTop = sec.getBoundingClientRect().top + scrollY;
+  svcEnd = svcTop + sec.offsetHeight - innerHeight;
+  // слайд закреплён у верха экрана — берём положение места относительно слайда
+  const r = slot.getBoundingClientRect(), st = stage.getBoundingClientRect();
+  const cx = r.left + r.width / 2, cy = r.top - st.top + r.height / 2;
+  SERVICES.x = (cx / innerWidth) * 2 - 1;
+  SERVICES.y = 1 - (cy / innerHeight) * 2;
+  const ppu = innerHeight / (2 * halfH);
+  SERVICES.s = (r.height * 1.15 / ppu) / MODEL_SIZE / baseScale();
+}
 const KEYS = ['x', 'y', 'rx', 'ry', 'rz', 's'];
 let maxScroll = 1;
 
 function computeLayout() {
   maxScroll = Math.max(1, document.documentElement.scrollHeight - innerHeight);
   fitHeroPose();
+  fitServicesPose();
 }
 
 const smooth = (t) => t * t * (3 - 2 * t);
+let svcCam = 0, svcIndex = 0;
 const target = {};
 function sampleAt(y) {
   const dock = isMobile ? DOCK_MOBILE : DOCK;
   const t = smooth(THREE.MathUtils.clamp(y / (innerHeight * 0.75), 0, 1));
   KEYS.forEach((k) => (target[k] = HERO[k] + (dock[k] - HERO[k]) * t));
+  // въезд на слайд услуг за полэкрана до закрепления и выезд за полэкрана после
+  const H = innerHeight * 0.5;
+  svcCam = isMobile ? 0 : smooth(THREE.MathUtils.clamp((y - (svcTop - H)) / H, 0, 1))
+    * smooth(THREE.MathUtils.clamp((svcEnd + H - y) / H, 0, 1));
+  if (svcCam > 0) KEYS.forEach((k) => (target[k] += (SERVICES[k] - target[k]) * svcCam));
   return target;
 }
 
@@ -582,13 +622,42 @@ function setupScrollAnimations() {
         scrollTrigger: { trigger: '.reel__frame', start: 'top 92%', end: 'top 35%', scrub: true } });
   }
 
-  [['.works__list li', '.works__list'], ['.services__list li', '.services__list'], ['.about__facts > div', '.about__facts']].forEach(([items, trigger]) => {
+  [['.works__list li', '.works__list'], ['.about__facts > div', '.about__facts']].forEach(([items, trigger]) => {
     gsap.from(items, { y: 36, opacity: 0, stagger: 0.07, duration: 1, ease: 'expo.out', scrollTrigger: { trigger, start: 'top 82%' } });
   });
 
   gsap.from('.contact__mail, .contact__links li', {
     y: 30, opacity: 0, stagger: 0.06, duration: 1, ease: 'expo.out',
     scrollTrigger: { trigger: '.contact__mail', start: 'top 90%' },
+  });
+}
+
+/* =========================================================
+   Услуги: веер карточек. Слайд закреплён (CSS sticky), прокрутка поворачивает веер;
+   у каждой карточки — пауза, чтобы она успела постоять в центре.
+   ========================================================= */
+function setupServices() {
+  const sec = $('#services');
+  const cards = $$('.svc', sec);
+  const N = cards.length;
+  let last = -1;
+  gsap.ticker.add(() => {
+    const r = sec.getBoundingClientRect();
+    if (r.bottom < -50 || r.top > innerHeight + 50) return;
+    const t = THREE.MathUtils.clamp(-r.top / (sec.offsetHeight - innerHeight), 0, 1);
+    // запас в начале и в конце + «залипание» на каждой карточке
+    const x = THREE.MathUtils.clamp(t * (N - 1 + 0.7) - 0.35, 0, N - 1);
+    const k = Math.floor(x);
+    const p = Math.min(N - 1, k + smooth(x - k));
+    svcIndex = Math.round(p);
+    if (Math.abs(p - last) < 0.0005) return;
+    last = p;
+    cards.forEach((c, i) => {
+      const d = i - p;
+      c.style.setProperty('--d', d.toFixed(4));
+      c.style.setProperty('--ad', Math.abs(d).toFixed(4));
+      c.style.zIndex = String(10 - Math.round(Math.abs(d)));
+    });
   });
 }
 
@@ -693,6 +762,7 @@ ScrollTrigger.addEventListener('refresh', computeLayout);
 setupScrollAnimations();
 setupPreview();
 setupReel();
+setupServices();
 
 // отсчёт идёт, пока грузятся шрифты и модель (модель ждём не дольше 10 секунд)
 const modelReady = Promise.race([loadModel(), new Promise((r) => setTimeout(r, 10000))]);

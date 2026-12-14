@@ -37,7 +37,7 @@
   }
 
   // появление блоков — один раз, CSS-переходом (opacity/transform на видеокарте)
-  var targets = $$('.title, .contact__title, .reel__frame, .about__text, .about__facts > div, .works__list li, .services__list li, .contact__mail, .contact__links li');
+  var targets = $$('.title, .contact__title, .reel__frame, .about__text, .about__facts > div, .works__list li, .contact__mail, .contact__links li');
   targets.forEach(function (el) { el.classList.add('m-reveal'); });
   var revealer = new IntersectionObserver(function (entries) {
     entries.forEach(function (e) {
@@ -47,6 +47,22 @@
     });
   }, { rootMargin: '0px 0px -8% 0px' });
   targets.forEach(function (el) { revealer.observe(el); });
+
+  // услуги: слайд закреплён, карточки перелистываются, когда шаг прокрутки пересекает середину экрана
+  var cards = $$('.svc');
+  function showCard(k) {
+    cards.forEach(function (c, i) {
+      c.style.setProperty('--d', i - k);
+      c.style.setProperty('--ad', Math.abs(i - k));
+      c.style.zIndex = 10 - Math.abs(i - k);
+    });
+  }
+  showCard(0);
+  $$('.services__steps i').forEach(function (step, k) {
+    new IntersectionObserver(function (entries) {
+      if (entries[0].isIntersecting) showCard(k);
+    }, { rootMargin: '-50% 0px -50% 0px' }).observe(step);
+  });
 
   // заглушки ссылок работ не прыгают наверх
   $$('.works__list a[href="#"], .contact__links a[href="#"]').forEach(function (a) {
