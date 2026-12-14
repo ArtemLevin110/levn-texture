@@ -128,7 +128,7 @@ export async function createTiles(host, items) {
     const face = new THREE.MeshStandardMaterial({
       map: tex('color'), bumpMap: tex('bump'), bumpScale: 4, roughnessMap: tex('rough'),
       color: 0xffffff, metalness: 0.4, roughness: 1, envMapIntensity: 1.0,
-      emissive: 0xffffff, emissiveMap: tex('glow'), emissiveIntensity: 0.8,
+      emissive: 0xffffff, emissiveMap: tex('glow'), emissiveIntensity: 0.3,
     });
     // бока и фаска — свой материал у каждой плитки: при наведении это светящийся контур
     const side = new THREE.MeshStandardMaterial({
@@ -209,7 +209,7 @@ export async function createTiles(host, items) {
       );
       mesh.position.z = Math.sin(t * 0.6 + phase) * 0.12 * k + h * 0.35;
       face.emissive.copy(WHITE).lerp(LIME, h);
-      face.emissiveIntensity = 0.8 + h * 0.35;
+      face.emissiveIntensity = 0.3 + h * 0.85; // белое — тусклое, лайм — как раньше
       side.emissiveIntensity = h * 0.55;
       tile.d = (tile.d || 0) + (dim - (tile.d || 0)) * (reduce ? 1 : easeD);
       face.color.setScalar(1 - tile.d * 0.35);
