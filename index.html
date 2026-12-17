@@ -28,7 +28,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500&family=Montserrat:ital,wght@0,400;0,500;0,600;0,700;0,800;1,500&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css?v=20261215perf1">
+  <link rel="stylesheet" href="css/style.css?v=20261217smooth1">
   <!-- three.js r162 — последняя версия с поддержкой WebGL1 (нужно для слабых/виртуальных видеокарт) -->
   <script type="importmap">
     {
@@ -147,10 +147,10 @@
   <div class="preview" aria-hidden="true"><video muted loop playsinline preload="none"></video></div>
 
   <!-- Скрипты. Телефоны/планшеты (html.no-3d) получают только лёгкий js/mobile.js без библиотек.
-       Компьютер — GSAP + ScrollTrigger (локально в /vendor) и js/main.js с 3D-камерой. -->
+       Компьютер — GSAP + ScrollTrigger + Lenis (локально в /vendor) и js/main.js с 3D-камерой. -->
   <script>
     (function () {
-      var V = '20261215perf1';
+      var V = '20261217smooth1';
       function load(src, isModule) {
         return new Promise(function (resolve, reject) {
           var s = document.createElement('script');
@@ -167,6 +167,7 @@
       }
       load('vendor/gsap.min.js')
         .then(function () { return load('vendor/ScrollTrigger.min.js'); })
+        .then(function () { return load('vendor/lenis.min.js').catch(() => {}); })
         .then(function () { return load('js/main.js?v=' + V, true); });
     })();
   </script>

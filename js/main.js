@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
-const { gsap, ScrollTrigger } = window;
+const { gsap, ScrollTrigger, Lenis } = window;
 gsap.registerPlugin(ScrollTrigger);
 
 const $ = (s, el = document) => el.querySelector(s);
@@ -65,10 +65,16 @@ if (LOOK) {
 const isDarkNow = () => BASE_DARK || document.body.classList.contains('is-dark');
 
 /* =========================================================
-   Нативная прокрутка не ждёт отрисовки WebGL. Плавность нужна только ссылкам.
+   Инерция оригинала для колеса и трекпада. На телефонах работает mobile.js.
    ========================================================= */
+const lenis = !reduceMotion && Lenis ? new Lenis({ lerp: 0.085, smoothWheel: true }) : null;
+if (lenis) {
+  lenis.on('scroll', ScrollTrigger.update);
+  gsap.ticker.add((time) => lenis.raf(time * 1000));
+}
 function scrollToSection(target) {
-  window.scrollTo({ top: target.getBoundingClientRect().top + scrollY, behavior: reduceMotion ? 'instant' : 'smooth' });
+  if (lenis) lenis.scrollTo(target.id === 'hero' ? 0 : target, { duration: 1.8 });
+  else target.scrollIntoView({ behavior: reduceMotion ? 'instant' : 'smooth' });
 }
 gsap.ticker.lagSmoothing(0);
 // на телефонах адресная строка при прокрутке меняет высоту окна — не пересчитываем из-за этого анимации
@@ -201,9 +207,8 @@ function buildScreen(wrap, obj) {
   canvas.width = W; canvas.height = H;
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 2;
-  tex.generateMipmaps = false;
-  tex.minFilter = THREE.LinearFilter;
+  tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
 
   const mat = new THREE.MeshBasicMaterial({ map: tex, toneMapped: false });
   mat.color.setScalar(0); // выключен — просто чёрный дисплей
@@ -220,17 +225,10 @@ const MENU_ROW = 60;
 const VHS_GREEN = '#86ff6e';
 const vhsFont = (size, weight = 500) => `${weight} ${size}px "IBM Plex Mono", ui-monospace, monospace`;
 
-// Текст с размытыми тенями меняется только при смене пункта или мигании PLAY.
-const menuLayer = document.createElement('canvas');
-function drawMenu(blink) {
-  const { W, H, active, hover } = screenUI;
-  if (menuLayer.width !== W) {
-    menuLayer.width = W;
-    menuLayer.height = H;
-  }
-  const ctx = menuLayer.getContext('2d');
-
-
+// Обновляем дисплей только при смене пункта, наведении и загрузке шрифта.
+function drawScreen() {
+  const { ctx, W, H, active, hover } = screenUI;
+  if (!ctx) return;
   // фон с виньеткой
   const bg = ctx.createRadialGradient(W / 2, H / 2, H * 0.1, W / 2, H / 2, W * 0.62);
   bg.addColorStop(0, '#0a2210');
@@ -241,7 +239,7 @@ function drawMenu(blink) {
   ctx.save();
   ctx.textBaseline = 'middle';
   ctx.shadowColor = 'rgba(134,255,110,.8)';
-  ctx.shadowBlur = 10;
+  ctx.shadowBlur = 2;
   ctx.fillStyle = VHS_GREEN;
   ctx.strokeStyle = VHS_GREEN;
 
@@ -250,14 +248,14 @@ function drawMenu(blink) {
   ctx.fillText('LEVN EDIT', 36, 34);
 
   ctx.textAlign = 'right';
-  ctx.fillText(blink ? 'PLAY ▶' : 'PLAY  ', W - 36, 34);
+  ctx.fillText('PLAY ▶', W - 36, 34);
   ctx.textAlign = 'center';
   ctx.font = vhsFont(30);
-  ctx.fillText('------ МЕНЮ ------', W / 2, 78);
+  ctx.fillText('МЕНЮ', W / 2, 78);
   ctx.textAlign = 'left';
 
   // пункты
-  ctx.font = vhsFont(46);
+  ctx.font = vhsFont(48, 600);
   SCREEN_ITEMS.forEach((it, i) => {
     const y = MENU_TOP + i * MENU_ROW;
     const label = it.label.toUpperCase();
@@ -285,62 +283,24 @@ function drawMenu(blink) {
   ctx.fillRect(68, lineY, 420, 2);
   ctx.restore();
 
-  Object.assign(screenUI, { drawnActive: active, drawnHover: hover, blink });
-}
-
-function drawScreen(time = 0) {
-  const { ctx, W, H, active, hover } = screenUI;
-  const blink = Math.floor(time * 1.25) % 2 === 0;
-  if (active !== screenUI.drawnActive || hover !== screenUI.drawnHover || blink !== screenUI.blink) {
-    drawMenu(blink);
-  }
-  ctx.drawImage(menuLayer, 0, 0);
-
-  // сбой: иногда сдвигаем полосу кадра по горизонтали
-  if (Math.random() < 0.06) {
-    const sy = Math.random() * H, sh = 6 + Math.random() * 22;
-    ctx.drawImage(screenUI.canvas, 0, sy, W, sh, (Math.random() - 0.5) * 24, sy, W, sh);
-  }
-  // полоса трекинга, бегущая вниз
-  const band = ((time * 70) % (H + 120)) - 60;
-  ctx.fillStyle = 'rgba(134,255,110,.05)';
-  ctx.fillRect(0, band, W, 34);
-  for (let k = 0; k < 40; k++) {
-    ctx.fillStyle = `rgba(190,255,180,${Math.random() * 0.18})`;
-    ctx.fillRect(Math.random() * W, band + Math.random() * 34, 8 + Math.random() * 40, 1);
-  }
-  // Шум без разбора сотен уникальных CSS-цветов на каждом кадре.
-  ctx.fillStyle = '#aaffa0';
-  for (let k = 0; k < 420; k++) {
-    ctx.globalAlpha = Math.random() * 0.09;
-    ctx.fillRect(Math.random() * W, Math.random() * H, 2, 1);
-  }
-  ctx.globalAlpha = 1;
-  // сканлайны
-  ctx.fillStyle = 'rgba(0,0,0,.3)';
-  for (let y = 0; y < H; y += 3) ctx.fillRect(0, y, W, 1);
-
+  Object.assign(screenUI, { drawnActive: active, drawnHover: hover });
   screenUI.tex.needsUpdate = true;
 }
 
-let screenLastDraw = -1;
-function updateScreen(dt, time) {
+document.fonts?.ready.then(drawScreen);
+
+function updateScreen(dt) {
   if (!screenUI.mesh) return;
   // включается, как только посетитель начал прокручивать
   const want = scrollY > innerHeight * 0.15 ? 1 : 0;
   screenUI.on += (want - screenUI.on) * (1 - Math.exp(-dt * (want ? 3 : 6)));
-  // мерцание при включении
-  const flicker = reduceMotion ? 1 : want && screenUI.on < 0.7 ? 0.5 + Math.random() * 0.5 : 0.94 + Math.random() * 0.06;
-  screenUI.mesh.material.color.setScalar(screenUI.on * flicker);
+  screenUI.mesh.material.color.setScalar(screenUI.on);
 
   if (screenUI.on <= 0.01) return;
   const mid = scrollY + innerHeight * 0.5;
   screenUI.active = sectionBounds.findIndex(({ top, bottom }) => mid >= top && mid < bottom);
   const changed = screenUI.active !== screenUI.drawnActive || screenUI.hover !== screenUI.drawnHover;
-  if (changed || (!reduceMotion && time - screenLastDraw >= 1 / 12)) {
-    drawScreen(time);
-    screenLastDraw = time;
-  }
+  if (changed) drawScreen();
 }
 
 // клики и наведение по экрану
@@ -539,7 +499,7 @@ function renderFrame(time, dtMs) {
   key.intensity = 2.0 + darkMix * 0.8;
   setEnvIntensity(1 + darkMix * 0.3);
 
-  updateScreen(dt, time);
+  updateScreen(dt);
   renderer.render(scene, view);
 
   if (bg) {
@@ -695,6 +655,7 @@ function setupReel() {
 function runLoader() {
   const loader = $('.loader');
   document.body.classList.add('is-loading');
+  lenis?.stop();
   return new Promise((resolve) => {
     if (reduceMotion) {
       loader.remove();
@@ -720,7 +681,7 @@ function hideLoader() {
       clipPath: 'inset(0% 0% 100% 0%)', duration: 0.9, ease: 'expo.inOut',
       onComplete: () => { loader.remove(); resolve(); },
     });
-    gsap.delayedCall(0.55, () => { document.body.classList.remove('is-loading'); playIntro(); });
+    gsap.delayedCall(0.55, () => { document.body.classList.remove('is-loading'); lenis?.start(); playIntro(); });
   });
 }
 
