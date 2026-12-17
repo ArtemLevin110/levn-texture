@@ -28,7 +28,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500&family=Montserrat:ital,wght@0,400;0,500;0,600;0,700;0,800;1,500&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css?v=20261217smooth1">
+  <link rel="stylesheet" href="css/style.css?v=20261217ridges1">
   <!-- three.js r162 — последняя версия с поддержкой WebGL1 (нужно для слабых/виртуальных видеокарт) -->
   <script type="importmap">
     {
@@ -150,7 +150,7 @@
        Компьютер — GSAP + ScrollTrigger + Lenis (локально в /vendor) и js/main.js с 3D-камерой. -->
   <script>
     (function () {
-      var V = '20261217smooth1';
+      var V = '20261217ridges1';
       function load(src, isModule) {
         return new Promise(function (resolve, reject) {
           var s = document.createElement('script');
@@ -163,6 +163,9 @@
       }
       if (document.documentElement.classList.contains('no-3d')) {
         load('js/mobile.js?v=' + V);
+        import('./js/bg.js?v=' + V)
+          .then(m => m.createBackground({ accent: '#c6ff1a' }, true))
+          .catch(() => {});
         return;
       }
       load('vendor/gsap.min.js')
